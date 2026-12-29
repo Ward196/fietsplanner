@@ -199,6 +199,7 @@ dialog small { font-weight: 400; color: var(--muted); }
       <p id="routerit"></p>
       <form class="routeform" id="routeform" novalidate>
         <label>Afstand in km <input id="km" type="number" inputmode="numeric" min="10" max="150" step="1"></label>
+        <label>Hoogtemeters <input id="hm" type="number" inputmode="numeric" min="0" max="3000" step="10" placeholder="Vrij"></label>
         <label>Wegen
           <select id="profiel">
             <option value="fastbike-verylowtraffic">Zo rustig mogelijk</option>
@@ -207,6 +208,7 @@ dialog small { font-weight: 400; color: var(--muted); }
         </label>
         <button type="submit" class="btn primary" id="maak">Maak route</button>
       </form>
+      <p class="legend" style="margin:-6px 0 14px">Laat hoogtemeters leeg als het niet uitmaakt. Vul je ze in, dan gaan ze voor op de wind.</p>
       <div id="routemelding" role="status"></div>
       <div id="kaart" role="region" aria-label="Kaart met je route"></div>
       <div class="onderkaart">
@@ -763,18 +765,84 @@ function puntOp(lijn, cum, km) {
 // Vorm van de lus: [vooruit tegen de wind in, opzij]. "Andere route" kiest de volgende variant.
 const VORM = [[0.45, -0.26], [1, 0.02], [0.5, 0.28]];
 const VARIANTEN = [[0, 1], [0, -1], [22, 1], [-22, -1], [40, 1], [-40, -1]];
-function lusPunten(van, windUit, schaal, variant) {
-  const [draai, spiegel] = VARIANTEN[variant % VARIANTEN.length];
-  return VORM.map(([x, y]) => verplaats(van, windUit + draai + Math.atan2(y * spiegel, x) / RAD, Math.hypot(x, y) * schaal));
+const legVorm = (vorm, van, windUit, schaal, draai, spiegel) =>
+  vorm.map(([x, y]) => verplaats(van, windUit + draai + Math.atan2(y * spiegel, x) / RAD, Math.hypot(x, y) * schaal));
+
+// Heuvellus: punten gelijk verdeeld over de omtrek, afwisselend op het hoogste en het laagste punt in de buurt.
+function heuvelVorm(n) {
+  const rand = [[0, 0], [0.32, -0.2], [0.66, -0.26], [1, 0], [0.68, 0.27], [0.34, 0.22], [0, 0]], c = [0];
+  for (let i = 1; i < rand.length; i++) c.push(c[i - 1] + Math.hypot(rand[i][0] - rand[i - 1][0], rand[i][1] - rand[i - 1][1]));
+  return Array.from({ length: n }, (_, k) => puntOp(rand, c, c.at(-1) * (k + 1) / (n + 1)));
+}
+// Hoogtes op een vast rooster van ongeveer 0,9 km. Ze veranderen niet, dus we bewaren ze op het toestel.
+const ROOSTER = [0.012, 0.008], hoogteKas = store.get('fiets.hoogtes', {});
+let hoogteRij = Promise.resolve(), hoogtePauze = 0;
+function roosterPunten(p, straal) {
+  const [x0, y0] = [Math.round(p[0] / ROOSTER[0]), Math.round(p[1] / ROOSTER[1])], uit = [];
+  const n = Math.ceil(straal / 0.8);
+  for (let x = x0 - n; x <= x0 + n; x++) for (let y = y0 - n; y <= y0 + n; y++) {
+    const q = [x * ROOSTER[0], y * ROOSTER[1]];
+    if (afstandKm(p, q) <= straal) uit.push({ q, sleutel: x + ',' + y });
+  }
+  const stap = Math.max(1, uit.length / 6);   // hoogstens 6 punten, gelijk verdeeld
+  return Array.from({ length: Math.min(6, uit.length) }, (_, i) => uit[Math.floor(i * stap)]);
+}
+// Vult de kas aan. Aanvragen gaan na elkaar, zodat dezelfde punten maar één keer gevraagd worden.
+function haalHoogtes(punten) {
+  return hoogteRij = hoogteRij.then(async () => {
+    const nieuw = [...new Map(punten.filter(p => hoogteKas[p.sleutel] === undefined).map(p => [p.sleutel, p])).values()].slice(0, 300);
+    if (Date.now() < hoogtePauze) return;
+    try {
+     for (let i = 0; i < nieuw.length; i += 100) {
+      const deel = nieuw.slice(i, i + 100), r = await fetch('https://api.open-meteo.com/v1/elevation?' + new URLSearchParams({
+        latitude: deel.map(p => p.q[1].toFixed(3)).join(), longitude: deel.map(p => p.q[0].toFixed(3)).join() }), { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const { elevation } = await r.json();
+      deel.forEach((p, j) => { hoogteKas[p.sleutel] = Math.round(elevation[j]); });
+      store.set('fiets.hoogtes', hoogteKas);
+     }
+    } catch (e) { hoogtePauze = Date.now() + 60000; console.warn('Hoogtes ophalen mislukt:', e); }
+  });
+}
+// Geeft de tussenpunten van een heuvellus en een ruwe schatting van het klimmen (som van de stijgingen ertussen).
+function heuvelKeuze(van, windUit, schaal, draai, spiegel, n) {
+  const basis = legVorm(heuvelVorm(n), van, windUit, schaal, draai, spiegel);
+  return { basis, keuze: basis.map(p => roosterPunten(p, Math.max(1, 0.13 * schaal))) };
+}
+function kiesHeuvels({ basis, keuze }, van) {
+  const h = x => hoogteKas[x.sleutel], thuis = roosterPunten(van, 0.9).map(h).find(x => x !== undefined) ?? 20, hoogtes = [thuis];
+  const via = basis.map((p, i) => {
+    const rij = keuze[i].filter(x => h(x) !== undefined).sort((a, b) => h(b) - h(a));
+    if (!rij.length) return p;   // zonder hoogtes: gewoon het punt van de vorm
+    const x = i % 2 ? rij.at(-1) : rij[0];
+    hoogtes.push(h(x));
+    return x.q;
+  });
+  hoogtes.push(thuis);
+  return { via, klim: hoogtes.reduce((s, x, i) => s + (i ? Math.max(0, x - hoogtes[i - 1]) : 0), 0) };
+}
+async function heuvelPunten(van, windUit, schaal, draai, spiegel, n) {
+  const k = heuvelKeuze(van, windUit, schaal, draai, spiegel, n);
+  await haalHoogtes(k.keuze.flat());
+  return kiesHeuvels(k, van).via;
 }
 const VORM_OMTREK = (() => { const p = [[0, 0], ...VORM, [0, 0]]; let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; })();
 
-async function vraagRoute(punten, profiel) {
+const wacht = ms => new Promise(ok => setTimeout(ok, ms));
+let vorigeVraag = 0;
+async function vraagRoute(punten, profiel, herkansing = true) {
+  await wacht(Math.max(0, vorigeVraag + 600 - Date.now()));   // rustig aan met de gratis dienst
+  vorigeVraag = Date.now();
   const r = await fetch('https://brouter.de/brouter?' + new URLSearchParams({
     lonlats: punten.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('|'), profile: profiel, alternativeidx: 0, format: 'geojson'
   }), { signal: AbortSignal.timeout(30000) });
   const tekst = await r.text();
-  if (!r.ok || tekst[0] !== '{') throw Object.assign(new Error(tekst.slice(0, 160)), { geenWeg: r.status === 400 || r.ok });
+  if (!r.ok || tekst[0] !== '{') {
+    // De gratis dienst breekt berekeningen af als het druk is. Dan één keer rustig opnieuw proberen.
+    const afgebroken = /watchdog|killed|timeout/i.test(tekst);
+    if (afgebroken && herkansing) { await wacht(3000); return vraagRoute(punten, profiel, false); }
+    throw Object.assign(new Error(tekst.slice(0, 160)), { afgebroken, geenWeg: !afgebroken && (r.status === 400 || r.ok) });
+  }
   const f = JSON.parse(tekst).features[0], lijn = f.geometry.coordinates;
   return { lijn, cum: cumulatief(lijn), stijging: +f.properties['filtered ascend'] || 0, wegen: f.properties.messages ?? [] };
 }
@@ -804,29 +872,90 @@ function dubbeleKm(route) {
   return n * stap / 2;
 }
 
-async function zoekLus({ van, km, windUit, variant, profiel }, voortgang = () => {}) {
-  let schaal = km / (VORM_OMTREK * 1.25), via = lusPunten(van, windUit, schaal, variant), beste = null, laatsteFout = null;
-  for (let poging = 1; poging <= 5; poging++) {
-    voortgang(poging);
+// Hoe goed volgt de lus de wind? 0 = heen vol tegen en terug vol mee, 1 = wind maakt geen verschil, meer = verkeerd om.
+function windVerlies(route, windUit) {
+  const L = route.cum.at(-1);
+  return 1 - Math.min(1, (tegenwind(route, 0, L / 2, 1, windUit) - tegenwind(route, L / 2, L + 1, 1, windUit)) / 2 / 0.62);
+}
+const hmFout = (stijging, hm) => Math.abs(stijging - hm) / Math.max(hm, 60);
+
+// Schaalt de lus naar de gevraagde afstand en haalt uitstappen eruit. `maakVia(schaal)` geeft de tussenpunten.
+async function verbeterLus(vraag, maakVia, stappen, voortgang, eerste = null) {
+  const { van, km, hm, windUit, profiel } = vraag;
+  let schaal = eerste?.schaal ?? km / (VORM_OMTREK * 1.25), via = eerste?.via ?? await maakVia(schaal), beste = null, laatsteFout = null, onderbroken = false;
+  for (let poging = 1; poging <= stappen; poging++) {
     let route;
-    try { route = await vraagRoute([van, ...via, van], profiel); }
-    catch (e) {
+    try {
+      if (poging === 1 && eerste) route = eerste.route;
+      else { voortgang(); route = await vraagRoute([van, ...via, van], profiel); }
+    } catch (e) {
       laatsteFout = e;
-      if (!e.geenWeg) { if (beste) break; throw e; }
-      schaal *= 0.9; via = lusPunten(van, windUit, schaal, variant);   // tussenpunt zonder weg: iets dichterbij proberen
+      if (!e.geenWeg) { if (beste) { onderbroken = true; break; } throw e; }
+      schaal *= 0.9; via = await maakVia(schaal);   // tussenpunt zonder weg: iets dichterbij proberen
       continue;
     }
     const uit = uitstappen(route, via), lengte = route.cum.at(-1), extra = uit.reduce((s, u) => s + (u.km >= 0.06 ? 2 * u.km : 0), 0);
     route.dubbel = dubbeleKm(route);
-    route.score = Math.abs(lengte - km) / km + 2 * route.dubbel / lengte;
+    route.score = (hm === null ? 1 : 1.5) * Math.abs(lengte - km) / km + (hm === null ? 3 : 6) * route.dubbel / lengte;
+    if (hm !== null) route.score += 0.8 * Math.min(2, hmFout(route.stijging, hm)) + 0.3 * windVerlies(route, windUit);
     if (!beste || route.score < beste.score) beste = route;
+    if (poging === stappen) break;
     const netto = lengte - extra;
-    if (Math.abs(netto - km) / km > 0.08) { schaal *= Math.min(1.6, Math.max(0.6, km / netto)); via = lusPunten(van, windUit, schaal, variant); }
+    if (Math.abs(netto - km) / km > (hm === null ? 0.08 : 0.12)) { schaal *= Math.min(1.6, Math.max(0.6, km / netto)); via = await maakVia(schaal); }
     else if (extra > 0) via = via.map((p, i) => uit[i].km >= 0.06 ? uit[i].basis : p);
     else break;
   }
   if (!beste) throw laatsteFout;
+  beste.onderbroken = onderbroken;
   return beste;
+}
+
+async function zoekLus(vraag, voortgang = () => {}) {
+  const { van, km, hm = null, windUit, variant, profiel } = vraag;
+  let stap = 0;
+  const tel = () => voortgang(++stap);
+  if (hm === null) {
+    const [draai, spiegel] = VARIANTEN[variant % VARIANTEN.length];
+    return verbeterLus({ ...vraag, hm }, async sch => legVorm(VORM, van, windUit, sch, draai, spiegel), 5, tel);
+  }
+
+  // Met hoogtemeters: vergelijk eerst tien richtingen op de hoogtekaart, bereken dan alleen de beste echt.
+  const m = variant % 2 ? -1 : 1, schaal = km / (VORM_OMTREK * 1.25), n = Math.min(11, Math.max(5, 2 * Math.round(km / 14) + 1));
+  const vlak = (d, sp) => async sch => legVorm(VORM, van, windUit, sch, d, sp);
+  const heuvel = (d, sp) => sch => heuvelPunten(van, windUit, sch, d, sp, n);
+  const opties = [0, 35, -35, 70, -70].flatMap(d => [m, -m].map(sp => ({ d, sp, k: heuvelKeuze(van, windUit, schaal, d, sp, n) })));
+  await haalHoogtes(opties.flatMap(o => o.k.keuze.flat()));
+  for (const o of opties) o.score = 0.8 * Math.min(2, hmFout(kiesHeuvels(o.k, van).klim, hm)) + 0.3 * (1 - Math.cos(o.d * RAD));
+  opties.sort((a, b) => a.score - b.score);
+  const heuvels = opties.map((_, i) => opties[(i + 2 * variant) % opties.length]).map(o => heuvel(o.d, o.sp));   // "Andere route" schuift door
+  const proeven = hm / km < 2.5 ? [vlak(0, m), vlak(0, -m), ...heuvels.slice(0, 2)] : heuvels.slice(0, 4);
+
+  let kandidaten = [], laatsteFout = null, onderbroken = false;
+  for (const maakVia of proeven) {
+    try {
+      const via = await maakVia(schaal);
+      tel();
+      const route = await vraagRoute([van, ...via, van], profiel), L = route.cum.at(-1), verlies = windVerlies(route, windUit), dubbel = dubbeleKm(route) / L;
+      const fout = hmFout(route.stijging * km / L, hm);
+      kandidaten.push({ maakVia, via, schaal, route, score: 0.8 * Math.min(2, fout) + 0.3 * verlies + dubbel + 0.2 * Math.abs(L - km) / km });
+      if (fout < 0.2 && verlies < 0.45 && dubbel < 0.05) break;
+    } catch (e) { laatsteFout = e; if (!e.geenWeg) onderbroken = true; if (!e.geenWeg && !e.afgebroken) break; }
+  }
+  if (!kandidaten.length) throw laatsteFout;
+  kandidaten.sort((a, b) => a.score - b.score);
+  // Schaaf de beste twee bij, want uitstappen weghalen kan ook hoogtemeters kosten.
+  let lus = null;
+  for (const k of kandidaten.slice(0, 2)) {
+    try {
+      const r = await verbeterLus({ ...vraag, hm }, k.maakVia, 4, tel, k);
+      onderbroken ||= r.onderbroken;
+      if (!lus || r.score < lus.score) lus = r;
+    } catch (e) { laatsteFout = e; }
+    if (lus && hmFout(lus.stijging, hm) <= 0.2 && Math.abs(lus.cum.at(-1) - km) / km <= 0.12 && lus.dubbel < 1.5) break;
+  }
+  if (!lus) throw laatsteFout;
+  lus.onderbroken = onderbroken;
+  return lus;
 }
 
 // Gemiddelde tegenwind (+) of meewind (-) in km/u op een stuk van de route.
@@ -936,16 +1065,19 @@ async function maakRoute() {
   const rit = huidigeRit(), km = Number($('#km').value);
   if (!rit) return;
   if (!(km >= 10 && km <= 150)) { meld(['Kies een afstand van 10 tot 150 km.']); $('#km').focus(); return; }
+  const hm = $('#hm').value === '' && !$('#hm').validity.badInput ? null : Number($('#hm').value);
+  if (hm !== null && (!(hm >= 0 && hm <= 3000) || $('#hm').validity.badInput)) { meld(['Kies hoogtemeters van 0 tot 3000, of laat het veld leeg.']); $('#hm').focus(); return; }
   const w = gemWind(rit), profiel = $('#profiel').value, van = startpunt, voorRit = start;
   zoekt = true; $('#maak').disabled = true;
   document.querySelectorAll('#routeuit button').forEach(b => { b.disabled = true; });
   let fout = null;
   try {
-    const nieuw = await zoekLus({ van, km, windUit: w.uit, variant, profiel }, p => meld([p === 1 ? 'Ik zoek een lus. Dit kan een halve minuut duren.' : `Ik verbeter de lus (stap ${p} van hoogstens 5).`]));
-    if (van === startpunt) route = Object.assign(nieuw, { rit: voorRit, wind: w, v: rit.v, gevraagd: km, naam: `Fietsplanner ${rond(nieuw.cum.at(-1))} km, ${ritNaam(rit)}`, bestand: `fietsplanner-${rit.datum}-${rond(nieuw.cum.at(-1))}km.gpx` });
+    const nieuw = await zoekLus({ van, km, hm, windUit: w.uit, variant, profiel }, p => meld([hm !== null ? `Ik vergelijk lussen op hoogtemeters en wind (route ${p}). Dit kan een halve minuut duren.`
+      : p === 1 ? 'Ik zoek een lus. Dit kan een halve minuut duren.' : `Ik verbeter de lus (stap ${p} van hoogstens 5).`]));
+    if (van === startpunt) route = Object.assign(nieuw, { rit: voorRit, wind: w, v: rit.v, gevraagd: km, gevraagdHm: hm, naam: `Fietsplanner ${rond(nieuw.cum.at(-1))} km, ${ritNaam(rit)}`, bestand: `fietsplanner-${rit.datum}-${rond(nieuw.cum.at(-1))}km.gpx` });
   } catch (e) {
     console.warn('Route mislukt:', e);
-    fout = e.geenWeg ? 'Hier vind ik geen lus. Kies een andere afstand of versleep je startpunt.' : 'De routedienst antwoordt niet. Wacht even en probeer opnieuw.';
+    fout = e.geenWeg ? 'Hier vind ik geen lus. Kies een andere afstand of versleep je startpunt.' : 'De routedienst is druk of antwoordt niet. Wacht een minuut en probeer opnieuw.';
   } finally { zoekt = false; }
   toonRouteRit();
   if (route) { toonRoute(); tekenRoute(); }
@@ -958,7 +1090,8 @@ function tekenRoute() {
   L.polyline(ll, { color: '#fff', weight: 9, opacity: .9 }).addTo(lagen);
   L.polyline(ll.slice(m), { color: TERUG, weight: 5 }).addTo(lagen);
   L.polyline(ll.slice(0, m + 1), { color: HEEN, weight: 5 }).addTo(lagen);
-  kaart.fitBounds(L.latLngBounds(ll), { padding: [24, 24] });
+  kaart.invalidateSize({ animate: false });
+  kaart.fitBounds(L.latLngBounds(ll), { padding: [24, 24], animate: false });
 }
 function windTekst(x) {
   const r = rond(Math.abs(x));
@@ -968,7 +1101,13 @@ function toonRoute() {
   const km = route.cum.at(-1), min = rond(km / route.v * 60), dek = wegdek(route.wegen), w = route.wind;
   const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
   const tips = [];
+  if (route.onderbroken) tips.push('De gratis routedienst was even druk, dus ik kon niet alle lussen vergelijken. Wacht een minuut en klik op "Maak route" voor een betere.');
   if (Math.abs(km - route.gevraagd) / route.gevraagd > 0.12) tips.push(`Dichter bij ${route.gevraagd} km lukte niet. Probeer een andere route.`);
+  if (!route.onderbroken && route.gevraagdHm !== null && Math.abs(route.stijging - route.gevraagdHm) > Math.max(30, 0.2 * route.gevraagdHm)) {
+    tips.push(route.stijging < route.gevraagdHm ? `${route.gevraagdHm} hoogtemeters lukte niet. Kies een langere afstand of probeer een andere route.`
+      : `Vlakker dan ${rond(route.stijging)} hoogtemeters lukte niet. Probeer een andere route of een kortere afstand.`);
+  }
+  if (route.gevraagdHm !== null && w.kmu >= 8 && windVerlies(route, w.uit) > 0.5) tips.push('Voor deze hoogtemeters volgt de lus de wind minder goed.');
   if (route.dubbel >= 1) tips.push(`Ongeveer ${komma(route.dubbel)} km rijd je twee keer.`);
   if (dek.onverhard >= 1) tips.push(`Er zit ${komma(dek.onverhard)} km onverharde weg in. Probeer een andere route als je dat niet wil.`);
   $('#routeuit').replaceChildren(
