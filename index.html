@@ -1072,13 +1072,17 @@ async function maakRoute() {
   document.querySelectorAll('#routeuit button').forEach(b => { b.disabled = true; });
   let fout = null;
   try {
-    const nieuw = await zoekLus({ van, km, hm, windUit: w.uit, variant, profiel }, p => meld([hm !== null ? `Ik vergelijk lussen op hoogtemeters en wind (route ${p}). Dit kan een halve minuut duren.`
-      : p === 1 ? 'Ik zoek een lus. Dit kan een halve minuut duren.' : `Ik verbeter de lus (stap ${p} van hoogstens 5).`]));
+    const nieuw = await zoekLus({ van, km, hm, windUit: w.uit, variant, profiel }, p => {
+      if (van !== startpunt) throw new Error('Startpunt verplaatst');   // stop met zoeken, hieronder begint het opnieuw
+      meld([hm !== null ? `Ik vergelijk lussen op hoogtemeters en wind (route ${p}). Dit kan een halve minuut duren.`
+      : p === 1 ? 'Ik zoek een lus. Dit kan een halve minuut duren.' : `Ik verbeter de lus (stap ${p} van hoogstens 5).`]);
+    });
     if (van === startpunt) route = Object.assign(nieuw, { rit: voorRit, wind: w, v: rit.v, gevraagd: km, gevraagdHm: hm, naam: `Fietsplanner ${rond(nieuw.cum.at(-1))} km, ${ritNaam(rit)}`, bestand: `fietsplanner-${rit.datum}-${rond(nieuw.cum.at(-1))}km.gpx` });
   } catch (e) {
     console.warn('Route mislukt:', e);
     fout = e.geenWeg ? 'Hier vind ik geen lus. Kies een andere afstand of versleep je startpunt.' : 'De routedienst is druk of antwoordt niet. Wacht een minuut en probeer opnieuw.';
   } finally { zoekt = false; }
+  if (van !== startpunt) return maakRoute();   // speld verplaatst tijdens het zoeken
   toonRouteRit();
   if (route) { toonRoute(); tekenRoute(); }
   if (fout) meld([fout]);
