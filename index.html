@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="nl-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b4a99">
+<meta name="apple-mobile-web-app-title" content="Fietsplanner">
+<title>Fietsplanner</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b4a99'/><g fill='none' stroke='white' stroke-width='2'><circle cx='9' cy='20' r='5'/><circle cx='23' cy='20' r='5'/><path d='M9 20l5-9h6l3 9M14 11l3 9h-8'/></g></svg>">
+<style>
+/* Vormtaal: Belgische verkeersborden. Blauw bord = rijden, rood omrand bord = niet rijden. */
+:root {
+  --bg: #eff2f4; --surface: #ffffff; --ink: #11212c; --muted: #51626e; --line: #cfd8de;
+  --blue: #0b4a99; --blue-ink: #0b4a99; --blue-soft: #dfeaf8; --red: #bd1620; --red-ink: #a8121b;
+  --yellow: #ffd52e; --yellow-soft: #fff4c4; --yellow-ink: #453700; --night: #e2e7eb;
+  --sign: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e161c; --surface: #18232b; --ink: #e8eef2; --muted: #a3b2bd; --line: #33434f;
+    --blue: #1557ab; --blue-ink: #93bff7; --blue-soft: #1a3352; --red: #d8323c; --red-ink: #ff9c9f;
+    --yellow-soft: #3a3210; --yellow-ink: #ffe88a; --night: #121b21;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-family: var(--sign); line-height: 1.15; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 16px; }
+header h1 { font-size: 1.5rem; }
+header p { color: var(--muted); font-size: .9rem; }
+nav { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+nav button { border: 0; background: none; min-height: 44px; padding: 0 18px; font-weight: 600; }
+nav button[aria-current=page] { background: var(--ink); color: var(--bg); }
+nav button:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--blue-ink); }
+nav button[aria-current=page]:focus-visible { outline-color: var(--yellow); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; min-height: 44px; padding: 8px 16px; font-weight: 600; }
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* Keuze van dag, uur en duur */
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); gap: 6px; overflow-x: auto; padding: 4px; margin: 0 -4px; }
+.day { border: 1px solid transparent; background: none; border-radius: 8px; padding: 6px 8px; min-height: 52px; text-align: left; line-height: 1.25; }
+.day b { display: block; }
+.day span { color: var(--muted); font-size: .85rem; }
+.day:hover { border-color: var(--line); }
+.day[aria-pressed=true] { background: var(--surface); border-color: var(--ink); }
+
+.hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-top: 10px; }
+.hour { border: 0; border-right: 1px solid var(--line); background: none; padding: 10px 2px 8px; display: grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hour.night { background: var(--night); }
+.hour:hover { background: var(--blue-soft); }
+.hour .t { font-size: .85rem; color: var(--muted); }
+.hour svg { width: 24px; height: 24px; }
+.hour .deg { font: 600 1.15rem var(--sign); }
+.hour .w { font-size: .78rem; color: var(--muted); }
+.hour .r { font-size: .78rem; min-height: 1.2em; color: var(--blue-ink); font-weight: 600; }
+.hour .bad { font-size: .72rem; font-weight: 700; color: var(--red-ink); min-height: 1.2em; }
+.hour.in { background: var(--blue); color: #fff; border-right-color: transparent; }
+.hour.in.stop { background: var(--red); }
+.hour.in span { color: #fff !important; }
+.hour:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--blue-ink); }
+.hour.in:focus-visible { outline-color: var(--yellow); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 12px 0 24px; }
+.legend { color: var(--muted); font-size: .85rem; }
+.dur { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+select, input, textarea { background: var(--surface); border: 1px solid var(--muted); border-radius: 8px; min-height: 44px; padding: 8px 12px; width: 100%; }
+.dur select { width: auto; }
+
+/* Het bord */
+.sign { background: var(--blue); color: #fff; border-radius: 16px; padding: 7px; }
+.sign > div { border: 3px solid #fff; border-radius: 11px; padding: clamp(18px, 4vw, 30px); }
+.sign h2 { font-size: clamp(2rem, 8vw, 3.25rem); }
+.sign .when { margin-top: 4px; font-size: 1.05rem; }
+.sign .why { margin-top: 14px; max-width: 60ch; }
+.sign.no { background: var(--red); }
+.sign.no > div { background: #fff; color: #11212c; border-color: #fff; }
+.sign.no h2 { color: #a8121b; }
+.sign .btn { margin-top: 16px; background: #fff; color: #11212c; border-color: #51626e; }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 20px 0 0; }
+.facts dt { font-size: .85rem; }
+.facts dd { margin: 0; font: 600 1.5rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
+
+.notes { display: grid; gap: 8px; margin-top: 14px; }
+.notes li { background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 8px; padding: 10px 14px; }
+
+/* Kleren van kop tot teen */
+.outfit { margin-top: 32px; }
+.outfit h2, #kast h2 { font-size: 1.5rem; }
+.zone { display: grid; grid-template-columns: 130px 1fr; gap: 4px 20px; padding: 16px 0; border-top: 1px solid var(--line); }
+.zone:first-of-type { margin-top: 12px; }
+.zone h3 { font-size: 1.05rem; color: var(--muted); padding-top: 2px; }
+.zone ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.zone .name { font-weight: 650; font-size: 1.1rem; }
+.zone .sub { color: var(--muted); font-size: .92rem; }
+.zone .swap { color: var(--ink); font-size: .92rem; padding-left: 10px; border-left: 0; background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 6px; padding: 4px 10px; margin-top: 4px; width: fit-content; }
+details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 600; min-height: 44px; display: list-item; padding: 8px 0; }
+details p { color: var(--muted); max-width: 68ch; margin-bottom: 10px; }
+
+/* Kledingkast */
+.kasthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+#kast h3 { font-size: 1.1rem; margin: 28px 0 4px; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.item .name { font-weight: 650; overflow-wrap: anywhere; }
+.item .sub { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.item .acts { display: flex; gap: 6px; }
+
+dialog { border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); width: min(480px, calc(100vw - 24px)); padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; }
+dialog::backdrop { background: rgb(5 12 18 / .6); }
+dialog h2 { font-size: 1.4rem; margin-bottom: 14px; }
+dialog form { display: grid; gap: 14px; }
+dialog label { display: grid; gap: 4px; font-weight: 600; }
+dialog small { font-weight: 400; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.formacts { display: flex; justify-content: flex-end; gap: 8px; }
+#formerr { color: var(--red-ink); font-weight: 600; }
+
+#toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); }
+#toast button { background: none; border: 1px solid currentColor; border-radius: 7px; min-height: 40px; padding: 0 12px; font-weight: 600; }
+.message { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 14px; justify-items: start; }
+
+@media (max-width: 560px) {
+  header nav { width: 100%; }
+  header nav button { flex: 1; }
+  .zone { grid-template-columns: 1fr; }
+  .item { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Fietsplanner</h1>
+      <p id="status" role="status">Betekom. Weer wordt opgehaald.</p>
+    </div>
+    <nav aria-label="Onderdelen">
+      <button type="button" data-view="rit" aria-current="page">Rit</button>
+      <button type="button" data-view="kast">Mijn kleren</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="rit" aria-label="Rit plannen">
+      <div id="message" class="message" hidden></div>
+      <div id="planner" hidden>
+        <div class="days" id="days" role="group" aria-label="Kies een dag"></div>
+        <div class="hours" id="hours" role="group" aria-label="Kies je startuur"></div>
+        <div class="controls">
+          <p class="legend">Tik op je startuur. Wind in km/u, neerslag in mm.</p>
+          <label class="dur">Duur
+            <select id="dur">
+              <option value="0.75">45 min</option><option value="1">1 uur</option>
+              <option value="1.5">1,5 uur</option><option value="2">2 uur</option>
+              <option value="2.5">2,5 uur</option><option value="3">3 uur</option>
+              <option value="4">4 uur</option>
+            </select>
+          </label>
+        </div>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="kast" aria-label="Mijn kleren" hidden>
+      <div class="kasthead">
+        <h2>Mijn kleren</h2>
+        <button type="button" class="btn primary" id="add">Kledingstuk toevoegen</button>
+      </div>
+      <div id="items"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgtitle">
+  <h2 id="dlgtitle">Kledingstuk toevoegen</h2>
+  <form id="form" novalidate>
+    <label>Naam <input name="naam" maxlength="80" autocomplete="off"></label>
+    <label>Soort <select name="soort"></select></label>
+    <div class="two">
+      <label>Vanaf °C <input name="min" type="number" step="1" min="-30" max="45"></label>
+      <label>Tot °C <input name="max" type="number" step="1" min="-30" max="45"></label>
+    </div>
+    <label>Status
+      <select name="status">
+        <option value="heb">Heb ik</option>
+        <option value="kopen">Nog te kopen</option>
+        <option value="niet">Niet gebruiken</option>
+      </select>
+    </label>
+    <label>Beschikbaar vanaf <small>Alleen invullen als het nog moet aankomen.</small> <input name="vanaf" type="date"></label>
+    <label>Notitie <input name="notitie" maxlength="160" autocomplete="off"></label>
+    <p id="formerr" role="alert" hidden></p>
+    <div class="formacts">
+      <button type="button" class="btn" id="cancel">Annuleren</button>
+      <button type="submit" class="btn primary">Bewaren</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* ---------- Instellingen ---------- */
+const PLAATS = { naam: 'Betekom', lat: 50.99, lon: 4.78 };
+const VEEL_WIND = 30;                       // km/u
+const WINTERMAANDEN = [12, 1, 2];
+const snelheid = datum => WINTERMAANDEN.includes(+datum.slice(5, 7)) ? 25 : 27;
+
+const SOORTEN = {
+  muts: 'Muts of hoofdband', ondershirtKort: 'Ondershirt, korte mouwen', ondershirtLang: 'Ondershirt, lange mouwen',
+  truitje: 'Truitje, korte mouwen', trui: 'Trui, lange mouwen', armstukken: 'Armstukken', jas: 'Winddichte buitenlaag',
+  handschoenen: 'Handschoenen', winterhandschoenen: 'Winterhandschoenen',
+  korteBroek: 'Korte broek', langeBroek: 'Lange broek', gevoerdeBroek: 'Gevoerde lange broek',
+  beenstukken: 'Beenstukken', overschoenen: 'Overschoenen'
+};
+// Hoe een ontbrekend stuk in een zin klinkt: [omschrijving, meervoud?]
+const ZIN = {
+  muts: ['een muts of hoofdband'], ondershirtKort: ['een kort ondershirt'], ondershirtLang: ['een lang ondershirt'],
+  truitje: ['een truitje met korte mouwen'], trui: ['een trui met lange mouwen'], armstukken: ['armstukken', 1],
+  jas: ['een winddichte buitenlaag'], handschoenen: ['handschoenen', 1], winterhandschoenen: ['warme handschoenen', 1],
+  korteBroek: ['een korte broek'], langeBroek: ['een lange broek'], gevoerdeBroek: ['een gevoerde broek'],
+  beenstukken: ['beenstukken', 1], overschoenen: ['warme overschoenen', 1]
+};
+
+const k = (id, naam, soort, extra = {}) => ({ id, naam, soort, min: null, max: null, status: 'heb', vanaf: '', notitie: '', ...extra });
+const STANDAARD = [
+  k('perfetto', 'Castelli Perfetto RoS 2', 'jas', { min: 4, max: 14, notitie: 'Winddicht en waterafstotend, niet waterdicht' }),
+  k('trnstn', 'Castelli Espresso TRNSTN', 'langeBroek', { min: 8, max: 16 }),
+  k('beenstukken', 'Beenstukken', 'beenstukken', { notitie: 'Onder de TRNSTN als het kouder is' }),
+  k('craft', 'Craft-ondershirt', 'ondershirtKort'),
+  k('italie', 'Ondershirt met Italiaanse vlag', 'ondershirtKort'),
+  k('armstukken', 'Castelli-armstukken', 'armstukken'),
+  k('vermarc', 'Vermarc Roubaix', 'handschoenen', { min: 7, notitie: 'Ondergrens is een schatting' }),
+  k('turbocross', 'Turbocross-trui', 'trui', { vanaf: '2027-02-09', notitie: 'Dikte nog onbekend' }),
+  k('truitje', 'Truitje met korte mouwen', 'truitje'),
+  k('kortebroek', 'Korte broek', 'korteBroek'),
+  k('muts', 'Muts of hoofdband', 'muts'),
+  k('ondershirtlang', 'Lang ondershirt', 'ondershirtLang', { status: 'kopen' }),
+  k('winterhand', 'Winddichte winterhandschoenen', 'winterhandschoenen', { status: 'kopen' }),
+  k('overwarm', 'Warme overschoenen', 'overschoenen', { status: 'kopen' }),
+  k('gevoerd', 'Gevoerde lange broek', 'gevoerdeBroek', { status: 'kopen', notitie: 'Voor later' }),
+  k('overklein', 'Overschoenen', 'overschoenen', { status: 'niet', notitie: 'Te klein' })
+];
+
+/* ---------- Hulpjes ---------- */
+const $ = s => document.querySelector(s);
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [key, v] of Object.entries(props)) {
+    if (key === 'class') n.className = v;
+    else if (key.startsWith('on')) n.addEventListener(key.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) n.setAttribute(key, v);
+  }
+  n.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return n;
+}
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const rond = x => Math.round(x) || 0;
+const komma = (x, d = 1) => x.toLocaleString('nl-BE', { maximumFractionDigits: d });
+const nuBrussel = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brussels', dateStyle: 'short', timeStyle: 'short' }).format(new Date()).replace(' ', 'T');
+const datumTekst = (d, opt) => new Date(d + 'T12:00').toLocaleDateString('nl-BE', opt);
+const hoofdletter = s => s[0].toUpperCase() + s.slice(1);
+const duurTekst = d => d === 0.75 ? '45 min' : komma(d) + ' uur';
+const WINDSTREKEN = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
+const streek = g => WINDSTREKEN[Math.round(g / 45) % 8];
+
+/* ---------- Weer ---------- */
+const VELDEN = ['temperature_2m', 'relative_humidity_2m', 'precipitation', 'snowfall', 'snow_depth', 'weather_code',
+  'wind_speed_10m', 'wind_direction_10m', 'soil_temperature_0cm', 'is_day'];
+
+async function haalWeer() {
+  const url = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+    latitude: PLAATS.lat, longitude: PLAATS.lon, hourly: VELDEN.join(','), daily: 'sunrise,sunset',
+    timezone: 'Europe/Brussels', past_days: 1, forecast_days: 7
+  });
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// Neerslag bij uur t is bij Open-Meteo de som van het uur ervóór. Wij willen het uur dat op t begint.
+function maakUren(data) {
+  const h = data.hourly, uren = [];
+  for (let i = 0; i < h.time.length - 1; i++) {
+    if (h.temperature_2m[i] === null || h.wind_speed_10m[i] === null) continue;
+    uren.push({
+      tijd: h.time[i], datum: h.time[i].slice(0, 10), uur: +h.time[i].slice(11, 13),
+      temp: h.temperature_2m[i], vocht: h.relative_humidity_2m[i] ?? 0,
+      regen: h.precipitation[i + 1] ?? 0, sneeuw: h.snowfall[i + 1] ?? 0, dek: h.snow_depth[i] ?? 0,
+      code: h.weather_code[i] ?? 3, wind: h.wind_speed_10m[i], richting: h.wind_direction_10m[i] ?? 0,
+      grond: h.soil_temperature_0cm[i] ?? h.temperature_2m[i], dag: h.is_day[i] === 1
+    });
+  }
+  uren.forEach((u, i) => { u.stop = gevaar(uren, i); });
+  return uren;
+}
+
+// Geeft null als het veilig is, anders { kort, tekst }.
+function gevaar(uren, i) {
+  const u = uren[i];
+  if ([56, 57, 66, 67].includes(u.code)) return { kort: 'ijzel', tekst: 'Er wordt ijzel verwacht.' };
+  if (u.sneeuw > 0 || [71, 73, 75, 77, 85, 86].includes(u.code)) return { kort: 'sneeuw', tekst: 'Er wordt sneeuw verwacht.' };
+  if (u.code >= 95) return { kort: 'onweer', tekst: 'Er wordt onweer verwacht.' };
+  if (u.dek >= 0.01 && u.temp <= 3) return { kort: 'glad', tekst: 'Er kan nog sneeuw op de weg liggen.' };
+  const vorige = uren.slice(Math.max(0, i - 12), i + 1).reduce((s, x) => s + x.regen, 0);
+  if ((u.temp <= 1 || u.grond <= 0) && vorige >= 0.2) return { kort: 'glad', tekst: 'De weg is nat en kan bevriezen.' };
+  if ((u.temp <= 0 || u.grond <= 0) && (u.vocht >= 90 || [45, 48].includes(u.code))) return { kort: 'glad', tekst: 'Het vriest aan de grond en de lucht is vochtig, dus er kan rijp of ijs liggen.' };
+  if (u.temp < 0) return { kort: 'vorst', tekst: 'Het vriest. Ook op een droge weg kunnen er gladde plekken zijn.' };
+  return null;
+}
+
+// Gevoelstemperatuur (windchill). Bij een lus telt rijwind en wind gemiddeld op als wortel(v² + w²).
+function gevoel(temp, wind, rijsnelheid) {
+  const v = Math.hypot(rijsnelheid, wind);
+  if (temp > 20) return temp;               // windchill heeft bij warm weer geen betekenis
+  const p = Math.pow(v, 0.16);
+  return Math.min(temp, 13.12 + 0.6215 * temp - 11.37 * p + 0.3965 * temp * p);
+}
+
+function maakRit(uren, start, duur) {
+  const deel = uren.slice(start, start + Math.ceil(duur));
+  if (deel.length < Math.ceil(duur)) return null;
+  const gem = f => deel.reduce((s, u) => s + f(u), 0) / deel.length;
+  const v = snelheid(deel[0].datum);
+  const voelt = deel.map(u => gevoel(u.temp, u.wind, v));
+  const hardst = deel.reduce((a, b) => b.wind > a.wind ? b : a);
+  return {
+    deel, duur, v, datum: deel[0].datum, uur: deel[0].uur, temp: gem(u => u.temp),
+    voelt: voelt.reduce((a, b) => a + b) / voelt.length, spreiding: Math.max(...voelt) - Math.min(...voelt),
+    wind: hardst.wind, richting: hardst.richting, regen: deel.reduce((s, u) => s + u.regen, 0),
+    nat: deel.some(u => u.regen >= 0.2), stop: deel.find(u => u.stop)?.stop ?? null
+  };
+}
+
+/* ---------- Kledingadvies ---------- */
+function advies(rit, kleren) {
+  const { voelt, temp, datum, nat } = rit, winderig = rit.wind >= VEEL_WIND;
+  const beschikbaar = x => x.status === 'heb' && (!x.vanaf || x.vanaf <= datum);
+  const afstand = x => x.min !== null && temp < x.min ? x.min - temp : x.max !== null && temp > x.max ? temp - x.max : 0;
+  const zoek = soort => kleren.filter(x => x.soort === soort && beschikbaar(x)).sort((a, b) => afstand(a) - afstand(b));
+  const heeft = soort => zoek(soort).length > 0;
+  const bereik = x => x.min !== null && x.max !== null ? `${x.min} tot ${x.max}°C` : x.min !== null ? `vanaf ${x.min}°C` : `tot ${x.max}°C`;
+
+  const stuk = (soort, sub = '', ruil = '') => {
+    const [eerste, ...rest] = zoek(soort);
+    const gelijk = rest.filter(x => afstand(x) === afstand(eerste)).map(x => x.naam);
+    const buiten = Math.round(afstand(eerste)) >= 1 ? `Gemaakt voor ${bereik(eerste)}, het is ${rond(temp)}°C.` : '';
+    return { naam: [eerste.naam, ...gelijk].join(' of '), sub: [sub, buiten].filter(Boolean).join(' '), ruil };
+  };
+  const mist = soort => {
+    const [wat, mv] = ZIN[soort], rij = kleren.filter(x => x.soort === soort);
+    const later = rij.filter(x => x.status === 'heb' && x.vanaf > datum).sort((a, b) => a.vanaf < b.vanaf ? -1 : 1)[0];
+    const die = ['ondershirtKort', 'ondershirtLang', 'truitje'].includes(soort) ? 'dat' : 'die';
+    const reden = later ? `${die} ${mv ? 'komen' : 'komt'} pas op ${datumTekst(later.vanaf, { day: 'numeric', month: 'long' })}`
+      : rij.some(x => x.status === 'kopen') ? `${die} ${mv ? 'staan' : 'staat'} nog op je kooplijst` : `${die} heb je niet`;
+    return `In plaats van ${wat}: ${reden}.`;
+  };
+  const tekort = (soort, tip) => ({ naam: tip, sub: '', ruil: mist(soort).replace('In plaats van ', 'Je mist ').replace(': ', ', ') });
+
+  const boven = [], benen = [], handen = [], hoofd = [], voeten = [], tips = [];
+  const jasMag = heeft('jas') && temp <= 14;
+
+  const kortOndershirt = () => { if (heeft('ondershirtKort')) boven.push(stuk('ondershirtKort')); };
+  const warmeOnderlaag = () => {
+    if (heeft('ondershirtLang')) return boven.push(stuk('ondershirtLang'));
+    const ruil = mist('ondershirtLang');
+    if (heeft('ondershirtKort')) boven.push(stuk('ondershirtKort', '', ruil));
+    if (heeft('armstukken')) boven.push(stuk('armstukken', 'Onder je buitenlaag, voor warme armen.', heeft('ondershirtKort') ? '' : ruil));
+    if (!heeft('ondershirtKort') && !heeft('armstukken')) boven.push(tekort('ondershirtLang', 'Geen onderlaag beschikbaar'));
+  };
+  const buitenlaag = () => {
+    if (heeft('jas')) boven.push(stuk('jas', nat ? 'Waterafstotend, maar niet waterdicht.' : ''));
+    else if (heeft('trui')) boven.push(stuk('trui', '', mist('jas')));
+    else boven.push(tekort('jas', 'Geen warme buitenlaag beschikbaar'));
+  };
+
+  // Bovenlichaam, van binnen naar buiten
+  if (voelt > 15) {
+    if (heeft('truitje')) boven.push(stuk('truitje'));
+    else if (heeft('trui')) boven.push(stuk('trui', '', mist('truitje')));
+    else boven.push(tekort('truitje', 'Geen truitje beschikbaar'));
+    if ((nat || winderig) && jasMag) boven.push(stuk('jas', 'Tegen regen en wind.'));
+  } else if (voelt >= 10) {
+    kortOndershirt();
+    if ((nat || winderig) && jasMag) boven.push(stuk('jas', nat ? 'Voor de regen, in plaats van een trui. Niet waterdicht.' : 'Voor de wind, in plaats van een trui.'));
+    else if (heeft('trui')) boven.push(stuk('trui'));
+    else if (heeft('truitje')) {
+      boven.push(stuk('truitje', '', mist('trui')));
+      if (heeft('armstukken')) boven.push(stuk('armstukken'));
+    } else if (jasMag) boven.push(stuk('jas', '', mist('trui')));
+    else boven.push(tekort('trui', 'Geen trui beschikbaar'));
+  } else {
+    warmeOnderlaag();
+    if (voelt < 5) boven.push(heeft('truitje') ? stuk('truitje', 'Als tussenlaag.') : tekort('truitje', 'Geen tussenlaag beschikbaar'));
+    buitenlaag();
+  }
+  if (nat && temp > 14) tips.push('Er valt regen, maar boven 14°C is je winddichte buitenlaag te warm. Reken op nat worden.');
+
+  // Benen
+  const metBeenstukken = sub => benen.push(heeft('beenstukken') ? stuk('beenstukken', sub) : tekort('beenstukken', 'Geen beenstukken beschikbaar'));
+  const kortMetBeenstukken = soort => {
+    if (heeft('korteBroek')) { benen.push(stuk('korteBroek', '', mist(soort))); metBeenstukken(''); }
+    else benen.push(tekort(soort, 'Geen broek beschikbaar'));
+  };
+  if (voelt > 15) {
+    if (heeft('korteBroek')) benen.push(stuk('korteBroek'));
+    else if (heeft('langeBroek')) benen.push(stuk('langeBroek', '', mist('korteBroek')));
+    else benen.push(tekort('korteBroek', 'Geen broek beschikbaar'));
+  } else if (voelt < 5 && heeft('gevoerdeBroek')) benen.push(stuk('gevoerdeBroek'));
+  else if (heeft('langeBroek')) {
+    if (voelt < 8) metBeenstukken('Onder je lange broek.');
+    benen.push(stuk('langeBroek'));
+  } else kortMetBeenstukken('langeBroek');
+
+  // Handen, hoofd, voeten
+  if (voelt < 5) {
+    if (heeft('winterhandschoenen')) handen.push(stuk('winterhandschoenen'));
+    else if (heeft('handschoenen')) handen.push(stuk('handschoenen', 'Je handen kunnen koud worden.', mist('winterhandschoenen')));
+    else handen.push(tekort('winterhandschoenen', 'Geen handschoenen beschikbaar'));
+    hoofd.push(heeft('muts') ? stuk('muts', 'Onder je helm.') : tekort('muts', 'Geen muts of hoofdband beschikbaar'));
+    voeten.push(heeft('overschoenen') ? stuk('overschoenen') : tekort('overschoenen', 'Warme sokken en een kortere rit'));
+  } else if (voelt < 12 && heeft('handschoenen')) handen.push(stuk('handschoenen'));
+
+  if (rond(voelt) < 0) tips.push('Het voelt kouder dan 0°C en daar heb je geen regel voor. Dit is je warmste set: hou de rit kort.');
+  if (winderig) tips.push(`Veel wind: tot ${rond(rit.wind)} km/u uit het ${({ N: 'noorden', NO: 'noordoosten', O: 'oosten', ZO: 'zuidoosten', Z: 'zuiden', ZW: 'zuidwesten', W: 'westen', NW: 'noordwesten' })[streek(rit.richting)]}. Vertrek met tegenwind.`);
+  if (rit.spreiding >= 4) tips.push(`De gevoelstemperatuur verandert ${rond(rit.spreiding)} graden tijdens je rit.`);
+  const zones = [['Hoofd', hoofd], ['Bovenlichaam', boven], ['Handen', handen], ['Benen', benen], ['Voeten', voeten]]
+    .filter(z => z[1].length).map(([naam, stukken]) => ({ naam, stukken }));
+  return { zones, tips };
+}
+
+/* ---------- Toestand ---------- */
+let kleren = store.get('fiets.kleren', null);
+if (!Array.isArray(kleren)) kleren = structuredClone(STANDAARD);
+let uren = [], zon = {}, opgehaald = 0, start = null, duur = +store.get('fiets.duur', 1), gekozenDag = null;
+if (![...$('#dur').options].some(o => +o.value === duur)) duur = 1;
+$('#dur').value = String(duur);
+
+/* ---------- Rit tonen ---------- */
+const lijn = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+const WOLK = lijn('M7 16a4 4 0 0 1 .4-8 5 5 0 0 1 9.5 1.2A3.4 3.4 0 0 1 17 16z');
+const ICOON = {
+  zon: lijn('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'),
+  maan: lijn('M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z'), wolk: WOLK,
+  regen: WOLK + lijn('M8.5 19l-.8 2M12.5 19l-.8 2M16.5 19l-.8 2'), sneeuw: WOLK + lijn('M8 20h.01M12 21h.01M16 20h.01M10 18.6h.01M14 18.6h.01'),
+  mist: lijn('M4 8h13M7 12h13M4 16h12'), onweer: WOLK + lijn('M12.5 16l-2 3h3l-2 3')
+};
+function weertype(u) {
+  const c = u.code;
+  if (c >= 95) return ['onweer', 'onweer'];
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return ['sneeuw', 'sneeuw'];
+  if (c >= 51) return ['regen', 'regen'];
+  if (c === 45 || c === 48) return ['mist', 'mist'];
+  if (c >= 2) return ['wolk', 'bewolkt'];
+  return u.dag ? ['zon', 'zonnig'] : ['maan', 'helder'];
+}
+function icoon(naam) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ICOON[naam];
+  return s;
+}
+
+const eersteUur = () => { const nu = nuBrussel(); return uren.findIndex(u => u.tijd > nu); };
+const eindeOk = i => i + Math.ceil(duur) <= uren.length;
+function volgendeVeilige(vanaf) {
+  for (let i = Math.max(vanaf, eersteUur(), 0); i < uren.length; i++) {
+    if (!eindeOk(i)) return -1;
+    const deel = uren.slice(i, i + Math.ceil(duur));
+    if (uren[i].uur >= 9 && deel.every(u => u.dag && !u.stop)) return i;
+  }
+  return -1;
+}
+function kiesStandaard() {
+  const vanaf = Math.max(eersteUur(), 0);
+  let i = uren.findIndex((u, j) => j >= vanaf && u.uur >= 9 && u.dag && eindeOk(j) && uren[j + Math.ceil(duur) - 1].dag);
+  if (i < 0) i = vanaf;
+  start = uren[i].tijd; gekozenDag = uren[i].datum;
+}
+
+function toonDagen() {
+  const eerste = Math.max(eersteUur(), 0), dagen = [...new Set(uren.slice(eerste).map(u => u.datum))];
+  const vandaag = nuBrussel().slice(0, 10);
+  $('#days').replaceChildren(...dagen.map(d => {
+    const t = uren.filter(u => u.datum === d).map(u => u.temp);
+    return el('button', { type: 'button', class: 'day', 'aria-pressed': String(d === gekozenDag), onclick: () => kiesDag(d) },
+      el('b', {}, d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(d, { weekday: 'long' }))),
+      el('span', {}, `${rond(Math.min(...t))} tot ${rond(Math.max(...t))}°C`));
+  }));
+  toonGekozenDag();
+}
+function toonGekozenDag() {
+  const rij = $('#days'), knop = rij.querySelector('[aria-pressed=true]');
+  if (knop) rij.scrollLeft = knop.offsetLeft - rij.offsetLeft - (rij.clientWidth - knop.offsetWidth) / 2;
+}
+function kiesDag(d) {
+  const uur = +start.slice(11, 13), eerste = Math.max(eersteUur(), 0);
+  const kandidaten = uren.map((u, i) => ({ u, i })).filter(x => x.u.datum === d && x.i >= eerste);
+  const beste = kandidaten.find(x => x.u.uur >= uur) ?? kandidaten.at(-1);
+  gekozenDag = d; start = beste.u.tijd;
+  const fout = document.activeElement?.closest('.day') ? [...$('#days').children].indexOf(document.activeElement.closest('.day')) : -1;
+  toonDagen(); if (fout >= 0) $('#days').children[fout]?.focus();
+  toonUren(); toonResultaat();
+}
+function toonUren() {
+  const eerste = Math.max(eersteUur(), 0);
+  $('#hours').replaceChildren(...uren.map((u, i) => {
+    if (u.datum !== gekozenDag || i < eerste) return null;
+    const [ic, naam] = weertype(u);
+    return el('button', {
+      type: 'button', class: 'hour' + (u.dag ? '' : ' night'), 'data-tijd': u.tijd,
+      'aria-label': `${u.uur} uur, ${naam}, ${rond(u.temp)} graden, wind ${rond(u.wind)} km per uur${u.regen >= 0.1 ? `, ${komma(u.regen)} mm neerslag` : ''}${u.stop ? `, ${u.stop.kort}` : ''}`,
+      onclick: () => { start = u.tijd; markeer(); toonResultaat(); }
+    },
+      el('span', { class: 't' }, `${u.uur}u`), icoon(ic), el('span', { class: 'deg' }, `${rond(u.temp)}°`),
+      el('span', { class: 'w' }, `${streek(u.richting)} ${rond(u.wind)}`),
+      el('span', { class: 'r' }, u.regen >= 0.1 ? komma(u.regen) : ''), el('span', { class: 'bad' }, u.stop ? u.stop.kort : ''));
+  }).filter(Boolean));
+  markeer(true);
+}
+function markeer(scroll) {
+  const i = uren.findIndex(u => u.tijd === start);
+  const inRit = new Set(uren.slice(i, i + Math.ceil(duur)).map(u => u.tijd));
+  for (const b of $('#hours').children) {
+    const t = b.dataset.tijd;
+    b.classList.toggle('in', inRit.has(t));
+    b.classList.toggle('stop', inRit.has(t) && !!uren.find(u => u.tijd === t).stop);
+    b.setAttribute('aria-pressed', String(t === start));
+    if (scroll && t === start) $('#hours').scrollLeft = b.offsetLeft - 62;
+  }
+}
+
+function toonResultaat() {
+  const i = uren.findIndex(u => u.tijd === start), rit = maakRit(uren, i, duur), doel = $('#result');
+  if (!rit) {
+    doel.replaceChildren(el('div', { class: 'message' }, el('p', {}, 'De voorspelling loopt niet ver genoeg voor deze rit. Kies een vroeger uur of een kortere duur.')));
+    return;
+  }
+  const wanneer = `${hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' }))} om ${rit.uur}u, ${duurTekst(duur)}`;
+  if (rit.stop) {
+    const v = volgendeVeilige(i + 1);
+    doel.replaceChildren(el('div', { class: 'sign no' }, el('div', {},
+      el('h2', {}, 'Niet rijden'), el('p', { class: 'when' }, wanneer), el('p', { class: 'why' }, rit.stop.tekst),
+      v >= 0
+        ? el('button', { type: 'button', class: 'btn', onclick: () => { start = uren[v].tijd; gekozenDag = uren[v].datum; toonDagen(); toonUren(); toonResultaat(); } },
+            `Bekijk ${datumTekst(uren[v].datum, { weekday: 'long' })} ${uren[v].uur}u`)
+        : el('p', { class: 'why' }, 'Er is de komende dagen geen later veilig moment bij daglicht.'))));
+    return;
+  }
+  const { zones, tips } = advies(rit, kleren);
+  const z = zon[rit.datum];
+  if (z) {
+    const eind = rit.uur + duur, onder = +z.onder.slice(0, 2) + +z.onder.slice(3) / 60, op = +z.op.slice(0, 2) + +z.op.slice(3) / 60;
+    if (rit.uur < op || eind > onder) tips.push(`Je rijdt deels in het donker (zon op ${z.op}, onder ${z.onder}). Neem lichten mee.`);
+  }
+  const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
+  doel.replaceChildren(
+    el('div', { class: 'sign' }, el('div', {},
+      el('h2', {}, 'Je kan rijden'),
+      el('p', { class: 'when' }, `${wanneer}, ongeveer ${rond(rit.v * duur)} km`),
+      el('dl', { class: 'facts' }, feit('Temperatuur', `${rond(rit.temp)}°C`), feit('Voelt als', `${rond(rit.voelt)}°C`),
+        feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`)))),
+    ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []),
+    el('div', { class: 'outfit' }, el('h2', {}, 'Dit doe je aan'),
+      zones.map(zn => el('div', { class: 'zone' }, el('h3', {}, zn.naam), el('ol', {}, zn.stukken.map(s => el('li', {},
+        el('p', { class: 'name' }, s.naam), s.sub && el('p', { class: 'sub' }, s.sub), s.ruil && el('p', { class: 'swap' }, s.ruil))))))),
+    el('details', {}, el('summary', {}, 'Hoe is dit berekend?'),
+      el('p', {}, `Je kledingregels volgen de gevoelstemperatuur bij ${rit.v} km/u rijsnelheid plus de wind. Het bereik van een kledingstuk, zoals 4 tot 14°C, wordt vergeleken met de gewone temperatuur.`),
+      el('p', {}, `Kleding staat van binnen naar buiten. Veel wind is vanaf ${VEEL_WIND} km/u, regen vanaf 0,2 mm in een uur. De winter loopt van december tot en met februari.`),
+      el('p', {}, 'Gladheid is een schatting op basis van sneeuw, ijzel, vorst aan de grond en neerslag in de 12 uur ervoor. Kijk altijd zelf naar de weg voor je vertrekt.')));
+}
+
+function toonFout() {
+  $('#planner').hidden = true;
+  $('#status').textContent = `${PLAATS.naam}. Geen weer beschikbaar.`;
+  const m = $('#message'); m.hidden = false;
+  m.replaceChildren(el('p', {}, 'Het weer kon niet worden opgehaald. Controleer je internetverbinding en probeer opnieuw.'),
+    el('button', { type: 'button', class: 'btn primary', onclick: laad }, 'Opnieuw proberen'));
+}
+function gebruik(data, tijd) {
+  uren = maakUren(data);
+  zon = Object.fromEntries(data.daily.time.map((d, i) => [d, { op: data.daily.sunrise[i].slice(11, 16), onder: data.daily.sunset[i].slice(11, 16) }]));
+  if (eersteUur() < 0) return false;
+  opgehaald = tijd;
+  if (!start || !uren.some(u => u.tijd === start) || start <= nuBrussel()) kiesStandaard();
+  $('#message').hidden = true; $('#planner').hidden = false;
+  toonDagen(); toonUren(); toonResultaat();
+  return true;
+}
+const klok = t => new Date(t).toLocaleString('nl-BE', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+let bezig = false;
+async function laad() {
+  if (bezig) return;
+  bezig = true;
+  try {
+    const data = await haalWeer(), t = Date.now();
+    if (!gebruik(data, t)) throw new Error('geen uren');
+    store.set('fiets.weer', { t, data });
+    $('#status').textContent = `${PLAATS.naam}. Weer van ${klok(t)}.`;
+  } catch (e) {
+    console.warn('Weer ophalen mislukt:', e);
+    const oud = store.get('fiets.weer', null);
+    let ok = false;
+    try { ok = !!oud && gebruik(oud.data, oud.t); } catch { ok = false; }
+    if (ok) $('#status').textContent = `${PLAATS.naam}. Geen verbinding, dit is het weer van ${klok(oud.t)}.`;
+    else toonFout();
+  } finally { bezig = false; }
+}
+
+/* ---------- Kledingkast ---------- */
+function bewaar() {
+  if (!store.set('fiets.kleren', kleren)) toast('Je browser kan dit niet bewaren. Je wijziging verdwijnt als je de pagina sluit.');
+  toonKast(); if (uren.length) toonResultaat();
+}
+function toonKast() {
+  const vandaag = nuBrussel().slice(0, 10);
+  const groepen = [
+    ['In mijn kast', x => x.status === 'heb' && !(x.vanaf > vandaag)], ['Komt eraan', x => x.status === 'heb' && x.vanaf > vandaag],
+    ['Nog te kopen', x => x.status === 'kopen'], ['Niet gebruiken', x => x.status === 'niet']];
+  const volgorde = Object.keys(SOORTEN);
+  const inhoud = groepen.flatMap(([titel, f]) => {
+    const rij = kleren.filter(f).sort((a, b) => volgorde.indexOf(a.soort) - volgorde.indexOf(b.soort));
+    if (!rij.length) return [];
+    return [el('h3', {}, titel), el('ul', {}, rij.map(x => {
+      const bereik = x.min !== null && x.max !== null ? `${x.min} tot ${x.max}°C` : x.min !== null ? `Vanaf ${x.min}°C` : x.max !== null ? `Tot ${x.max}°C` : '';
+      const sub = [SOORTEN[x.soort] === x.naam ? '' : SOORTEN[x.soort], bereik,
+        x.vanaf > vandaag ? `Rond ${datumTekst(x.vanaf, { day: 'numeric', month: 'long', year: 'numeric' })}` : '', x.notitie].filter(Boolean).join('. ');
+      return el('li', { class: 'item' },
+        el('div', {}, el('p', { class: 'name' }, x.naam), sub && el('p', { class: 'sub' }, sub)),
+        el('div', { class: 'acts' },
+          el('button', { type: 'button', class: 'btn', 'aria-label': `${x.naam} aanpassen`, onclick: () => open(x) }, 'Aanpassen'),
+          el('button', { type: 'button', class: 'btn', 'aria-label': `${x.naam} verwijderen`, onclick: () => verwijder(x) }, 'Verwijderen')));
+    }))];
+  });
+  $('#items').replaceChildren(...(inhoud.length ? inhoud : [el('p', { class: 'message' }, 'Je kast is leeg. Voeg een kledingstuk toe om kledingadvies te krijgen.')]));
+}
+function verwijder(x) {
+  const plek = kleren.indexOf(x);
+  kleren = kleren.filter(y => y !== x); bewaar();
+  $('#add').focus();
+  toast(`${x.naam} is verwijderd.`, 'Terugzetten', () => { kleren.splice(plek, 0, x); bewaar(); });
+}
+let toastTimer;
+function toast(tekst, knop, actie) {
+  const t = $('#toast'); clearTimeout(toastTimer);
+  t.replaceChildren(el('span', {}, tekst), ...(knop ? [el('button', { type: 'button', onclick: () => { t.hidden = true; actie(); } }, knop)] : [el('span')]));
+  t.hidden = false; toastTimer = setTimeout(() => { t.hidden = true; }, 8000);
+}
+
+const form = $('#form'), dlg = $('#dlg');
+let bewerkt = null;
+form.soort.append(...Object.entries(SOORTEN).map(([v, t]) => el('option', { value: v }, t)));
+function open(x) {
+  bewerkt = x ?? null; form.reset(); $('#formerr').hidden = true;
+  $('#dlgtitle').textContent = x ? 'Kledingstuk aanpassen' : 'Kledingstuk toevoegen';
+  if (x) for (const veld of ['naam', 'soort', 'min', 'max', 'status', 'vanaf', 'notitie']) form.elements[veld].value = x[veld] ?? '';
+  dlg.showModal();
+}
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = form.elements, getal = v => v === '' ? null : Number(v);
+  const nieuw = { naam: f.naam.value.trim(), soort: f.soort.value, min: getal(f.min.value), max: getal(f.max.value), status: f.status.value, vanaf: f.vanaf.value, notitie: f.notitie.value.trim() };
+  const fout = !nieuw.naam ? ['Vul een naam in.', f.naam]
+    : f.min.validity.badInput || f.max.validity.badInput ? ['Vul een geldig getal in bij de temperatuur.', f.min]
+    : nieuw.min !== null && nieuw.max !== null && nieuw.min > nieuw.max ? ['"Vanaf" moet lager zijn dan "tot".', f.min] : null;
+  if (fout) { $('#formerr').textContent = fout[0]; $('#formerr').hidden = false; fout[1].focus(); return; }
+  if (bewerkt) Object.assign(bewerkt, nieuw);
+  else kleren.push({ id: 'k' + Date.now().toString(36), ...nieuw });
+  dlg.close(); bewaar();
+});
+$('#cancel').addEventListener('click', () => dlg.close());
+$('#add').addEventListener('click', () => open());
+
+/* ---------- Start ---------- */
+$('#dur').addEventListener('change', e => { duur = +e.target.value; store.set('fiets.duur', duur); markeer(); toonResultaat(); });
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  for (const n of document.querySelectorAll('nav button')) {
+    const aan = n === b;
+    aan ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
+    $('#' + n.dataset.view).hidden = !aan;
+  }
+  window.scrollTo(0, 0);
+  if (uren.length && b.dataset.view === 'rit') { toonGekozenDag(); markeer(true); }
+}));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && opgehaald && Date.now() - opgehaald > 36e5) laad(); });
+toonKast();
+laad();
+</script>
+</body>
+</html>
