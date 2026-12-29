@@ -133,9 +133,27 @@ dialog small { font-weight: 400; color: var(--muted); }
 #toast button { background: none; border: 1px solid currentColor; border-radius: 7px; min-height: 40px; padding: 0 12px; font-weight: 600; }
 .message { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 14px; justify-items: start; }
 
+/* Route */
+#route h2 { font-size: 1.5rem; margin-top: 8px; }
+#routerit { margin-top: 4px; color: var(--muted); }
+.routeform { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin: 16px 0; }
+.routeform label { display: grid; gap: 4px; font-weight: 600; }
+.routeform input { width: 110px; }
+.routeform select { width: auto; }
+#kaart { height: clamp(320px, 56vh, 520px); border: 1px solid var(--line); border-radius: 12px; isolation: isolate; background: var(--night); }
+#kaart .leaflet-control-attribution { font-size: .7rem; }
+.onderkaart { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 10px; }
+.sleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
+.sleutel span::before { content: ""; display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: middle; background: var(--kleur); }
+#routeuit .facts { margin: 20px 0; }
+#routeuit .facts dt { color: var(--muted); }
+.knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn:disabled { opacity: .55; cursor: progress; }
+#route .klein { color: var(--muted); font-size: .92rem; margin-top: 16px; max-width: 68ch; }
+
 @media (max-width: 560px) {
   header nav { width: 100%; }
-  header nav button { flex: 1; }
+  header nav button { flex: 1; padding: 0 8px; }
   .zone { grid-template-columns: 1fr; }
   .item { grid-template-columns: 1fr; }
 }
@@ -150,6 +168,7 @@ dialog small { font-weight: 400; color: var(--muted); }
     </div>
     <nav aria-label="Onderdelen">
       <button type="button" data-view="rit" aria-current="page">Rit</button>
+      <button type="button" data-view="route">Route</button>
       <button type="button" data-view="kast">Mijn kleren</button>
     </nav>
   </header>
@@ -173,6 +192,32 @@ dialog small { font-weight: 400; color: var(--muted); }
         </div>
         <div id="result" aria-live="polite"></div>
       </div>
+    </section>
+
+    <section id="route" aria-label="Route maken" hidden>
+      <h2>Lus vanaf je startpunt</h2>
+      <p id="routerit"></p>
+      <form class="routeform" id="routeform" novalidate>
+        <label>Afstand in km <input id="km" type="number" inputmode="numeric" min="10" max="150" step="1"></label>
+        <label>Wegen
+          <select id="profiel">
+            <option value="fastbike-verylowtraffic">Zo rustig mogelijk</option>
+            <option value="fastbike">Vlot doorrijden</option>
+          </select>
+        </label>
+        <button type="submit" class="btn primary" id="maak">Maak route</button>
+      </form>
+      <div id="routemelding" role="status"></div>
+      <div id="kaart" role="region" aria-label="Kaart met je route"></div>
+      <div class="onderkaart">
+        <p class="legend">Versleep de speld om je startpunt te veranderen.</p>
+        <div class="knoppen">
+          <button type="button" class="btn" id="hier">Start op mijn locatie</button>
+          <button type="button" class="btn" id="thuis" hidden>Terug naar Betekom</button>
+        </div>
+      </div>
+      <div id="routeuit"></div>
+      <p class="klein">De route komt van BRouter, met kaartgegevens van OpenStreetMap. Je startpunt wordt daarvoor naar BRouter gestuurd en verder alleen op dit toestel bewaard. Kijk de route na voor je vertrekt: wegenwerken staan er niet in.</p>
     </section>
 
     <section id="kast" aria-label="Mijn kleren" hidden>
@@ -576,7 +621,8 @@ function toonResultaat() {
       el('h2', {}, 'Je kan rijden'),
       el('p', { class: 'when' }, `${wanneer}, ongeveer ${rond(rit.v * duur)} km`),
       el('dl', { class: 'facts' }, feit('Temperatuur', `${rond(rit.temp)}°C`), feit('Voelt als', `${rond(rit.voelt)}°C`),
-        feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`)))),
+        feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`)),
+      el('button', { type: 'button', class: 'btn', onclick: () => toonDeel('route') }, 'Maak een route voor deze rit'))),
     ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []),
     el('div', { class: 'outfit' }, el('h2', {}, 'Dit doe je aan'),
       zones.map(zn => el('div', { class: 'zone' }, el('h3', {}, zn.naam), el('ol', {}, zn.stukken.map(s => el('li', {},
@@ -688,17 +734,283 @@ form.addEventListener('submit', e => {
 $('#cancel').addEventListener('click', () => dlg.close());
 $('#add').addEventListener('click', () => open());
 
+/* ---------- Route: rekenen ---------- */
+const RAD = Math.PI / 180;
+// Punten zijn [lon, lat]; afstanden in km.
+function afstandKm(a, b) {
+  const x = (b[0] - a[0]) * RAD * Math.cos((a[1] + b[1]) / 2 * RAD), y = (b[1] - a[1]) * RAD;
+  return Math.hypot(x, y) * 6371;
+}
+const koers = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos((a[1] + b[1]) / 2 * RAD), b[1] - a[1]) / RAD + 360) % 360;
+function verplaats([lon, lat], richting, km) {
+  const d = km / 6371 / RAD;
+  return [lon + d * Math.sin(richting * RAD) / Math.cos(lat * RAD), lat + d * Math.cos(richting * RAD)];
+}
+function cumulatief(lijn) {
+  const c = [0];
+  for (let i = 1; i < lijn.length; i++) c.push(c[i - 1] + afstandKm(lijn[i - 1], lijn[i]));
+  return c;
+}
+function puntOp(lijn, cum, km) {
+  if (km <= 0) return lijn[0];
+  if (km >= cum.at(-1)) return lijn.at(-1);
+  let a = 0, b = cum.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; cum[m] <= km ? a = m : b = m; }
+  const f = (km - cum[a]) / ((cum[b] - cum[a]) || 1);
+  return [lijn[a][0] + f * (lijn[b][0] - lijn[a][0]), lijn[a][1] + f * (lijn[b][1] - lijn[a][1])];
+}
+
+// Vorm van de lus: [vooruit tegen de wind in, opzij]. "Andere route" kiest de volgende variant.
+const VORM = [[0.45, -0.26], [1, 0.02], [0.5, 0.28]];
+const VARIANTEN = [[0, 1], [0, -1], [22, 1], [-22, -1], [40, 1], [-40, -1]];
+function lusPunten(van, windUit, schaal, variant) {
+  const [draai, spiegel] = VARIANTEN[variant % VARIANTEN.length];
+  return VORM.map(([x, y]) => verplaats(van, windUit + draai + Math.atan2(y * spiegel, x) / RAD, Math.hypot(x, y) * schaal));
+}
+const VORM_OMTREK = (() => { const p = [[0, 0], ...VORM, [0, 0]]; let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; })();
+
+async function vraagRoute(punten, profiel) {
+  const r = await fetch('https://brouter.de/brouter?' + new URLSearchParams({
+    lonlats: punten.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('|'), profile: profiel, alternativeidx: 0, format: 'geojson'
+  }), { signal: AbortSignal.timeout(30000) });
+  const tekst = await r.text();
+  if (!r.ok || tekst[0] !== '{') throw Object.assign(new Error(tekst.slice(0, 160)), { geenWeg: r.status === 400 || r.ok });
+  const f = JSON.parse(tekst).features[0], lijn = f.geometry.coordinates;
+  return { lijn, cum: cumulatief(lijn), stijging: +f.properties['filtered ascend'] || 0, wegen: f.properties.messages ?? [] };
+}
+
+// Een tussenpunt kan in een zijstraat liggen: heen en terug over dezelfde weg. Zoek waar die uitstap begint.
+function uitstappen(route, via) {
+  const { lijn, cum } = route, totaal = cum.at(-1);
+  let vanaf = 0;
+  return via.map(p => {
+    let beste = vanaf, d = Infinity;
+    for (let i = vanaf; i < lijn.length; i++) { const x = afstandKm(lijn[i], p); if (x < d) { d = x; beste = i; } }
+    vanaf = beste;
+    let s = 0;
+    const midden = cum[beste], max = Math.min(midden, totaal - midden);
+    while (s + 0.02 < max && afstandKm(puntOp(lijn, cum, midden - s - 0.02), puntOp(lijn, cum, midden + s + 0.02)) < 0.025) s += 0.02;
+    return { km: s, basis: puntOp(lijn, cum, midden - s) };
+  });
+}
+// Hoeveel km rijd je twee keer? De eerste en laatste km rond je start tellen niet mee.
+function dubbeleKm(route) {
+  const { lijn, cum } = route, totaal = cum.at(-1), stap = 0.1, p = [];
+  for (let k = 1; k < totaal - 1; k += stap) p.push(puntOp(lijn, cum, k));
+  let n = 0;
+  for (let i = 0; i < p.length; i++) for (let j = 0; j < p.length; j++) {
+    if (Math.abs(i - j) > 3 && Math.abs(p[i][1] - p[j][1]) < 0.0004 && afstandKm(p[i], p[j]) < 0.03) { n++; break; }
+  }
+  return n * stap / 2;
+}
+
+async function zoekLus({ van, km, windUit, variant, profiel }, voortgang = () => {}) {
+  let schaal = km / (VORM_OMTREK * 1.25), via = lusPunten(van, windUit, schaal, variant), beste = null, laatsteFout = null;
+  for (let poging = 1; poging <= 5; poging++) {
+    voortgang(poging);
+    let route;
+    try { route = await vraagRoute([van, ...via, van], profiel); }
+    catch (e) {
+      laatsteFout = e;
+      if (!e.geenWeg) { if (beste) break; throw e; }
+      schaal *= 0.9; via = lusPunten(van, windUit, schaal, variant);   // tussenpunt zonder weg: iets dichterbij proberen
+      continue;
+    }
+    const uit = uitstappen(route, via), lengte = route.cum.at(-1), extra = uit.reduce((s, u) => s + (u.km >= 0.06 ? 2 * u.km : 0), 0);
+    route.dubbel = dubbeleKm(route);
+    route.score = Math.abs(lengte - km) / km + 2 * route.dubbel / lengte;
+    if (!beste || route.score < beste.score) beste = route;
+    const netto = lengte - extra;
+    if (Math.abs(netto - km) / km > 0.08) { schaal *= Math.min(1.6, Math.max(0.6, km / netto)); via = lusPunten(van, windUit, schaal, variant); }
+    else if (extra > 0) via = via.map((p, i) => uit[i].km >= 0.06 ? uit[i].basis : p);
+    else break;
+  }
+  if (!beste) throw laatsteFout;
+  return beste;
+}
+
+// Gemiddelde tegenwind (+) of meewind (-) in km/u op een stuk van de route.
+function tegenwind(route, vanKm, totKm, wind, windUit) {
+  let som = 0, lengte = 0;
+  for (let i = 1; i < route.lijn.length; i++) {
+    const m = (route.cum[i] + route.cum[i - 1]) / 2;
+    if (m < vanKm || m >= totKm) continue;
+    const d = route.cum[i] - route.cum[i - 1];
+    som += d * Math.cos((koers(route.lijn[i - 1], route.lijn[i]) - windUit) * RAD); lengte += d;
+  }
+  return lengte ? wind * som / lengte : 0;
+}
+const KASSEI = /surface=(cobblestone|unhewn_cobblestone|sett)/;
+const ONVERHARD = /surface=(unpaved|gravel|fine_gravel|compacted|ground|dirt|earth|grass|sand|mud|pebblestone|woodchips)|tracktype=grade[2-5]/;
+function wegdek(wegen) {
+  const uit = { kassei: 0, onverhard: 0 };
+  if (!wegen.length) return uit;
+  const d = wegen[0].indexOf('Distance'), t = wegen[0].indexOf('WayTags');
+  for (const rij of wegen.slice(1)) {
+    if (KASSEI.test(rij[t])) uit.kassei += rij[d] / 1000;
+    else if (ONVERHARD.test(rij[t]) && !/surface=(asphalt|concrete|paved|paving_stones)/.test(rij[t])) uit.onverhard += rij[d] / 1000;
+  }
+  return uit;
+}
+// Gemiddelde wind tijdens de rit, als vector zodat 350° en 10° samen noord geven.
+function gemWind(rit) {
+  let x = 0, y = 0;
+  for (const u of rit.deel) { x += u.wind * Math.sin(u.richting * RAD); y += u.wind * Math.cos(u.richting * RAD); }
+  return { uit: (Math.atan2(x, y) / RAD + 360) % 360, kmu: Math.hypot(x, y) / rit.deel.length };
+}
+function maakGpx(route, naam) {
+  const xml = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Fietsplanner" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${xml(naam)}</name><copyright author="OpenStreetMap contributors"/></metadata>
+  <trk><name>${xml(naam)}</name><type>cycling</type><trkseg>
+${route.lijn.map(p => `    <trkpt lat="${p[1]}" lon="${p[0]}">${p[2] === undefined ? '' : `<ele>${p[2]}</ele>`}</trkpt>`).join('\n')}
+  </trkseg></trk>
+</gpx>
+`;
+}
+
+/* ---------- Route: scherm ---------- */
+const THUIS = [PLAATS.lon, PLAATS.lat], HEEN = '#0b4a99', TERUG = '#d0460a';
+let startpunt = store.get('fiets.start', null), kaart = null, speld = null, lagen = null;
+if (!Array.isArray(startpunt) || !startpunt.every(Number.isFinite)) startpunt = THUIS;
+let route = null, variant = 0, kmZelf = false, zoekt = false;
+$('#profiel').value = store.get('fiets.profiel', 'fastbike-verylowtraffic');
+if (!$('#profiel').value) $('#profiel').selectedIndex = 0;
+
+const huidigeRit = () => { const i = uren.findIndex(u => u.tijd === start); return i < 0 ? null : maakRit(uren, i, duur); };
+const ritNaam = rit => `${datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' })} om ${rit.uur}u`;
+
+let leaflet;
+function laadLeaflet() {
+  return leaflet ??= new Promise((ok, fout) => {
+    const css = el('link', { rel: 'stylesheet', href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossorigin: '' });
+    const js = el('script', { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', crossorigin: '' });
+    js.onload = ok; js.onerror = () => { leaflet = undefined; fout(new Error('Leaflet niet geladen')); };
+    document.head.append(css, js);
+  });
+}
+async function openRoute() {
+  toonRouteRit();
+  try {
+    await laadLeaflet();
+    if (!kaart) {
+      kaart = L.map('kaart').setView([startpunt[1], startpunt[0]], 12);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(kaart);
+      lagen = L.layerGroup().addTo(kaart);
+      const icon = L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 39], html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 23 28 14A13 13 0 0 0 2 14C2 23 15 39 15 39Z" fill="#11212c" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
+      speld = L.marker([startpunt[1], startpunt[0]], { draggable: true, icon, title: 'Startpunt', alt: 'Startpunt' }).addTo(kaart);
+      speld.on('dragend', () => { const p = speld.getLatLng(); zetStart([p.lng, p.lat]); });
+      if (route) tekenRoute();
+    }
+    kaart.invalidateSize();
+  } catch (e) {
+    console.warn(e);
+    $('#kaart').textContent = 'De kaart kon niet laden. Een route maken en downloaden kan wel.';
+  }
+}
+function toonRouteRit() {
+  const rit = huidigeRit();
+  $('#thuis').hidden = startpunt[0] === THUIS[0] && startpunt[1] === THUIS[1];
+  if (!rit) { $('#routerit').textContent = 'Kies eerst een rit met weer bij "Rit". Zonder weer kan ik de wind niet meenemen.'; $('#maak').disabled = true; return; }
+  const w = gemWind(rit);
+  $('#maak').disabled = zoekt;
+  $('#routerit').textContent = `Voor ${ritNaam(rit)}, met wind uit ${streek(w.uit)} van ${rond(w.kmu)} km/u.`;
+  if (!kmZelf) $('#km').value = Math.max(10, rond(rit.v * duur));
+  if (zoekt) return;
+  const m = [];
+  if (rit.stop) m.push(`Niet rijden op dit moment. ${rit.stop.tekst}`);
+  if (route && route.rit !== start) m.push('Je rit is veranderd. Maak de route opnieuw voor de juiste wind.');
+  meld(m);
+}
+const meld = regels => $('#routemelding').replaceChildren(...(regels.length ? [el('ul', { class: 'notes', style: 'margin:0 0 14px' }, regels.map(t => el('li', {}, t)))] : []));
+function zetStart(p) {
+  startpunt = p; store.set('fiets.start', p);
+  if (speld) { speld.setLatLng([p[1], p[0]]); if (!kaart.getBounds().contains(speld.getLatLng())) kaart.panTo(speld.getLatLng()); }
+  wisRoute(); toonRouteRit();
+}
+function wisRoute() { route = null; variant = 0; lagen?.clearLayers(); $('#routeuit').replaceChildren(); }
+
+async function maakRoute() {
+  if (zoekt) return;
+  const rit = huidigeRit(), km = Number($('#km').value);
+  if (!rit) return;
+  if (!(km >= 10 && km <= 150)) { meld(['Kies een afstand van 10 tot 150 km.']); $('#km').focus(); return; }
+  const w = gemWind(rit), profiel = $('#profiel').value, van = startpunt, voorRit = start;
+  zoekt = true; $('#maak').disabled = true;
+  document.querySelectorAll('#routeuit button').forEach(b => { b.disabled = true; });
+  let fout = null;
+  try {
+    const nieuw = await zoekLus({ van, km, windUit: w.uit, variant, profiel }, p => meld([p === 1 ? 'Ik zoek een lus. Dit kan een halve minuut duren.' : `Ik verbeter de lus (stap ${p} van hoogstens 5).`]));
+    if (van === startpunt) route = Object.assign(nieuw, { rit: voorRit, wind: w, v: rit.v, gevraagd: km, naam: `Fietsplanner ${rond(nieuw.cum.at(-1))} km, ${ritNaam(rit)}`, bestand: `fietsplanner-${rit.datum}-${rond(nieuw.cum.at(-1))}km.gpx` });
+  } catch (e) {
+    console.warn('Route mislukt:', e);
+    fout = e.geenWeg ? 'Hier vind ik geen lus. Kies een andere afstand of versleep je startpunt.' : 'De routedienst antwoordt niet. Wacht even en probeer opnieuw.';
+  } finally { zoekt = false; }
+  toonRouteRit();
+  if (route) { toonRoute(); tekenRoute(); }
+  if (fout) meld([fout]);
+}
+function tekenRoute() {
+  if (!kaart) return;
+  lagen.clearLayers();
+  const helft = route.cum.at(-1) / 2, m = route.cum.findIndex(c => c >= helft), ll = route.lijn.map(p => [p[1], p[0]]);
+  L.polyline(ll, { color: '#fff', weight: 9, opacity: .9 }).addTo(lagen);
+  L.polyline(ll.slice(m), { color: TERUG, weight: 5 }).addTo(lagen);
+  L.polyline(ll.slice(0, m + 1), { color: HEEN, weight: 5 }).addTo(lagen);
+  kaart.fitBounds(L.latLngBounds(ll), { padding: [24, 24] });
+}
+function windTekst(x) {
+  const r = rond(Math.abs(x));
+  return r < 2 ? 'Zijwind' : `${r} km/u ${x > 0 ? 'tegen' : 'mee'}`;
+}
+function toonRoute() {
+  const km = route.cum.at(-1), min = rond(km / route.v * 60), dek = wegdek(route.wegen), w = route.wind;
+  const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
+  const tips = [];
+  if (Math.abs(km - route.gevraagd) / route.gevraagd > 0.12) tips.push(`Dichter bij ${route.gevraagd} km lukte niet. Probeer een andere route.`);
+  if (route.dubbel >= 1) tips.push(`Ongeveer ${komma(route.dubbel)} km rijd je twee keer.`);
+  if (dek.onverhard >= 1) tips.push(`Er zit ${komma(dek.onverhard)} km onverharde weg in. Probeer een andere route als je dat niet wil.`);
+  $('#routeuit').replaceChildren(
+    el('p', { class: 'sleutel', style: 'margin-top:14px' }, el('span', { style: `--kleur:${HEEN}` }, 'Eerste helft'), el('span', { style: `--kleur:${TERUG}` }, 'Tweede helft')),
+    el('dl', { class: 'facts' }, feit('Afstand', `${komma(km)} km`), feit(`Tijd bij ${route.v} km/u`, `${Math.floor(min / 60)}u${String(min % 60).padStart(2, '0')}`),
+      feit('Klimmen', `${rond(route.stijging)} m`), feit('Wind eerste helft', windTekst(tegenwind(route, 0, km / 2, w.kmu, w.uit))),
+      feit('Wind tweede helft', windTekst(tegenwind(route, km / 2, km + 1, w.kmu, w.uit))),
+      feit('Kasseien', `${komma(dek.kassei)} km`), feit('Onverhard', `${komma(dek.onverhard)} km`)),
+    ...(tips.length ? [el('ul', { class: 'notes', style: 'margin:0 0 16px' }, tips.map(t => el('li', {}, t)))] : []),
+    el('div', { class: 'knoppen' },
+      el('button', { type: 'button', class: 'btn primary', onclick: downloadGpx }, 'Download GPX'),
+      el('button', { type: 'button', class: 'btn', onclick: () => { variant++; maakRoute(); } }, 'Andere route')));
+}
+function downloadGpx() {
+  const url = URL.createObjectURL(new Blob([maakGpx(route, route.naam)], { type: 'application/gpx+xml' }));
+  const a = el('a', { href: url, download: route.bestand });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$('#routeform').addEventListener('submit', e => { e.preventDefault(); maakRoute(); });
+$('#km').addEventListener('input', () => { kmZelf = $('#km').value !== ''; });
+$('#profiel').addEventListener('change', e => store.set('fiets.profiel', e.target.value));
+$('#thuis').addEventListener('click', () => zetStart(THUIS));
+$('#hier').addEventListener('click', () => {
+  if (!navigator.geolocation) { meld(['Je browser kan je locatie niet geven. Versleep de speld.']); return; }
+  navigator.geolocation.getCurrentPosition(p => zetStart([p.coords.longitude, p.coords.latitude]),
+    () => meld(['Ik kreeg je locatie niet. Geef toestemming in je browser of versleep de speld.']), { enableHighAccuracy: true, timeout: 15000 });
+});
+
 /* ---------- Start ---------- */
 $('#dur').addEventListener('change', e => { duur = +e.target.value; store.set('fiets.duur', duur); markeer(); toonResultaat(); });
-document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+function toonDeel(naam) {
   for (const n of document.querySelectorAll('nav button')) {
-    const aan = n === b;
+    const aan = n.dataset.view === naam;
     aan ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current');
     $('#' + n.dataset.view).hidden = !aan;
   }
   window.scrollTo(0, 0);
-  if (uren.length && b.dataset.view === 'rit') { toonGekozenDag(); markeer(true); }
-}));
+  if (uren.length && naam === 'rit') { toonGekozenDag(); markeer(true); }
+  if (naam === 'route') openRoute();
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => toonDeel(b.dataset.view)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && opgehaald && Date.now() - opgehaald > 36e5) laad(); });
 toonKast();
 laad();
