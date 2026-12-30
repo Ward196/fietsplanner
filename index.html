@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Alleen dit script (via zijn hash) en Leaflet mogen draaien. Script aangepast? Dan moet de sha256-hash hieronder ook nieuw. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YizDS6KQIuSc8uN15RVpFQ+MuAd1Z6hsMUJv/yoi58o=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uV7ayfpDRNeSdhEPfs8xb+n7oezkks/gNODVNibOpEk=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -32,7 +32,7 @@
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--body); }
-.wrap { max-width: 860px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1, h2, h3 { font-family: var(--sign); line-height: 1.15; text-wrap: balance; }
@@ -40,29 +40,31 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
 
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 16px; }
-header h1 { font-size: 1.5rem; }
-header p { color: var(--muted); font-size: .9rem; }
-nav { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
-nav button { border: 0; background: none; min-height: 44px; padding: 0 18px; font-weight: 600; }
-nav button[aria-current=page] { background: var(--ink); color: var(--bg); }
-nav button:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--blue-ink); }
-nav button[aria-current=page]:focus-visible { outline-color: var(--yellow); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 18px 0 0; }
+header h1 { font-size: 1.35rem; }
+header p { color: var(--muted); font-size: .88rem; }
+/* Gekozen tabblad, dag of eenheid: blauwe streep. Gekozen uur of klim: blauw vlak. */
+nav { display: flex; gap: 24px; width: 100%; border-bottom: 1px solid var(--line); margin: 6px 0 18px; }
+nav button { border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; min-height: 48px; padding: 0 2px; font-weight: 600; color: var(--muted); }
+nav button:hover { color: var(--ink); }
+nav button[aria-current=page] { color: var(--ink); border-bottom-color: var(--blue-ink); }
 
 .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; min-height: 44px; padding: 8px 16px; font-weight: 600; }
 .btn:hover { border-color: var(--ink); }
 .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 /* Keuze van dag, uur en duur */
-.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(112px, 1fr); gap: 6px; overflow-x: auto; padding: 4px; margin: 0 -4px; }
-.day { border: 1px solid transparent; background: none; border-radius: 8px; padding: 6px 8px; min-height: 52px; text-align: left; line-height: 1.25; }
+.days, .hours { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@media (pointer: coarse) { .days, .hours { scrollbar-width: none; } }
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(104px, 1fr); gap: 4px; overflow-x: auto; }
+.day { border: 0; border-bottom: 3px solid transparent; background: none; padding: 6px 8px 8px; min-height: 52px; text-align: left; line-height: 1.3; color: var(--muted); }
 .day b { display: block; }
-.day span { color: var(--muted); font-size: .85rem; }
-.day:hover { border-color: var(--line); }
-.day[aria-pressed=true] { background: var(--surface); border-color: var(--ink); }
+.day span { display: block; font-size: .88rem; }
+.day:hover, .day[aria-pressed=true] { color: var(--ink); }
+.day[aria-pressed=true] { border-bottom-color: var(--blue-ink); }
 
-.hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-top: 10px; }
-.hour { border: 0; border-right: 1px solid var(--line); background: none; padding: 10px 2px 8px; display: grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; background: var(--surface); border-radius: 12px; margin-top: 12px; }
+.hour { border: 0; background: none; padding: 12px 2px 10px; display: grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .hour.night { background: var(--night); }
 .hour:hover { background: var(--blue-soft); }
 .hour .t { font-size: .85rem; color: var(--muted); }
@@ -71,13 +73,13 @@ nav button[aria-current=page]:focus-visible { outline-color: var(--yellow); }
 .hour .w { font-size: .78rem; color: var(--muted); }
 .hour .r { font-size: .78rem; min-height: 1.2em; color: var(--blue-ink); font-weight: 600; }
 .hour .bad { font-size: .72rem; font-weight: 700; color: var(--red-ink); min-height: 1.2em; }
-.hour.in { background: var(--blue); color: #fff; border-right-color: transparent; }
+.hour.in { background: var(--blue); color: #fff; }
 .hour.in.stop { background: var(--red); }
 .hour.in span { color: #fff !important; }
 .hour:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--blue-ink); }
 .hour.in:focus-visible { outline-color: var(--yellow); }
 
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 12px 0 24px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin: 8px 0 20px; }
 .legend { color: var(--muted); font-size: .85rem; }
 .dur { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 select, input, textarea { background: var(--surface); border: 1px solid var(--muted); border-radius: 8px; min-height: 44px; padding: 8px 12px; width: 100%; }
@@ -93,7 +95,7 @@ select, input, textarea { background: var(--surface); border: 1px solid var(--mu
 .sign.no > div { background: #fff; color: #11212c; border-color: #fff; }
 .sign.no h2 { color: #a8121b; }
 .sign .btn { margin-top: 16px; background: #fff; color: #11212c; border-color: #51626e; }
-.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 20px 0 0; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 20px; margin: 20px 0 0; }
 .facts dt { font-size: .85rem; }
 .facts dd { margin: 0; font: 600 1.5rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
 
@@ -101,15 +103,16 @@ select, input, textarea { background: var(--surface); border: 1px solid var(--mu
 .notes li { background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 8px; padding: 10px 14px; }
 
 /* Kleren van kop tot teen */
-.outfit { margin-top: 32px; }
 .outfit h2, #kast h2 { font-size: 1.5rem; }
-.zone { display: grid; grid-template-columns: 130px 1fr; gap: 4px 20px; padding: 16px 0; border-top: 1px solid var(--line); }
-.zone:first-of-type { margin-top: 12px; }
-.zone h3 { font-size: 1.05rem; color: var(--muted); padding-top: 2px; }
-.zone ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-.zone .name { font-weight: 650; font-size: 1.1rem; }
-.zone .sub { color: var(--muted); font-size: .92rem; }
-.zone .swap { color: var(--ink); font-size: .92rem; padding-left: 10px; border-left: 0; background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 6px; padding: 4px 10px; margin-top: 4px; width: fit-content; }
+.zone { display: grid; grid-template-columns: 104px 1fr; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.zone:first-of-type { margin-top: 10px; }
+.zone h3 { font: 400 .95rem/1.6 var(--body); color: var(--muted); }
+.zone ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.zone .name { font-weight: 650; }
+.zone .sub, .zone .swap { color: var(--muted); font-size: .92rem; }
+/* Kleren en routes: naast elkaar als er plaats is */
+.dagdeel { display: grid; gap: 36px 48px; margin-top: 32px; }
+@media (min-width: 860px) { .dagdeel { grid-template-columns: 1fr 1fr; align-items: start; } }
 details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
 summary { cursor: pointer; font-weight: 600; min-height: 44px; display: list-item; padding: 8px 0; }
 details p { color: var(--muted); max-width: 68ch; margin-bottom: 10px; }
@@ -117,10 +120,11 @@ details p { color: var(--muted); max-width: 68ch; margin-bottom: 10px; }
 /* Kledingkast */
 .kasthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
 #kast h3 { font-size: 1.1rem; margin: 28px 0 4px; }
-.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.kaal { border: 0; background: none; min-height: 44px; padding: 0 4px; font-weight: 600; color: var(--blue-ink); }
+.kaal:hover { text-decoration: underline; }
 .item .name { font-weight: 650; overflow-wrap: anywhere; }
 .item .sub { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
-.item .acts { display: flex; gap: 6px; }
 
 dialog { border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); width: min(480px, calc(100vw - 24px)); padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; }
 dialog::backdrop { background: rgb(5 12 18 / .6); }
@@ -130,6 +134,7 @@ dialog label { display: grid; gap: 4px; font-weight: 600; }
 dialog small { font-weight: 400; color: var(--muted); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .formacts { display: flex; justify-content: flex-end; gap: 8px; }
+.formacts .kaal { color: var(--red-ink); margin-right: auto; }
 #formerr { color: var(--red-ink); font-weight: 600; }
 
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); }
@@ -137,31 +142,67 @@ dialog small { font-weight: 400; color: var(--muted); }
 .message { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 14px; justify-items: start; }
 
 /* Route */
-#route h2 { font-size: 1.5rem; margin-top: 8px; }
+#route h2 { font-size: 1.5rem; }
 #routerit { margin-top: 4px; color: var(--muted); }
-.routeform { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; margin: 18px 0; }
+.routeform { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; margin: 20px 0; }
 .routeform label { display: grid; gap: 4px; font-weight: 600; }
 .schuif > span { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .schuif output { font: 600 1.35rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
-.schuif input { width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--blue-ink); cursor: pointer; touch-action: pan-y; }
+.schuif input, .mix .kmschuif { width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--blue-ink); cursor: pointer; touch-action: pan-y; }
+.mix { grid-column: 1 / -1; min-width: 0; }
+.mixkop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.mixkop output { font: 600 1.6rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
+.wissel { display: flex; gap: 20px; }
+.wissel button { min-height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 600; }
+.wissel [aria-pressed=true] { color: var(--ink); border-bottom-color: var(--blue-ink); }
+#balken { display: flex; align-items: flex-end; height: 104px; margin-top: 14px; cursor: pointer; }
+#balken > span { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
+#balken i { position: relative; display: block; width: 100%; min-height: 3px; border-radius: 2px 2px 0 0; background: var(--line); overflow: hidden; }
+#balken i::after { content: ''; position: absolute; inset: auto 0 0; height: var(--deel); background: var(--blue-ink); opacity: .32; }
+#balken .nu i::after { opacity: 1; }
+.mix .kmschuif { width: calc(100% - 100% / 15 + 16px); margin: 0 calc(100% / 30 - 8px); }
+#as { position: relative; height: 1.4em; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+#as span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.mixsleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
+.mixsleutel span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; background: var(--kleur); }
+#mixuitleg { color: var(--muted); margin-top: 2px; }
+.mix .schuif { margin-top: 20px; }
+#klimkeuze { grid-column: 1 / -1; min-width: 0; }
+#klimkeuze h3 { font-size: 1.2rem; }
+#klimuitleg { color: var(--muted); margin: 2px 0 12px; }
+#klimlijst { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.klim { display: grid; justify-items: start; align-content: start; gap: 8px; border: 0; border-radius: 12px; background: var(--surface); padding: 12px; text-align: left; line-height: 1.3; min-width: 0; }
+.klim b { display: block; overflow-wrap: anywhere; }
+.klim .sub { color: var(--muted); font-size: .88rem; }
+.klim:hover { background: var(--blue-soft); }
+.klim[aria-pressed=true] { background: var(--blue); color: #fff; }
+.klim[aria-pressed=true] .sub { color: #fff; }
+.bord { display: flex; align-items: center; gap: 8px; font: 600 1.5rem/1 var(--sign); font-variant-numeric: tabular-nums; }
+.bord svg { width: 42px; height: auto; }
+.klimbord svg { display: block; width: 100%; height: auto; }
+.klimbord { background: none; border: 0; }
+.uiteinden { display: flex; justify-content: space-between; color: var(--muted); font-size: .88rem; font-weight: 400; }
 .routeacties { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
 .routeacties select { width: auto; }
-.keuzes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.keuzes { display: grid; gap: 8px; }
+#keuzes { grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
 .keuzes:empty { display: none; }
-.keuze { text-align: left; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; line-height: 1.35; }
-.keuze:hover { border-color: var(--ink); }
-.keuze[aria-pressed=true] { background: var(--surface); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.keuze { display: flex; flex-direction: column; justify-content: flex-start; }
-.keuze.leeg { min-height: 104px; border-style: dashed; }
-.keuze b { display: block; }
-.keuze .maat { font: 600 1.15rem/1.3 var(--sign); font-variant-numeric: tabular-nums; }
-.training { margin: 18px 0; }
-.training h2 { margin: 0 0 4px; }
-.training p { margin: 0 0 6px; }
-.training .btn { margin-top: 6px; }
-.voorstellen { margin: 22px 0; }
-.voorstellen h2 { margin: 0 0 10px; }
-.voorstellen .status { margin: 0 0 12px; color: var(--muted); }
+.bezig { color: var(--muted); margin-bottom: 12px; }
+.keuze { display: flex; flex-direction: column; text-align: left; background: var(--surface); border: 0; border-radius: 12px; padding: 12px 14px; line-height: 1.35; min-width: 0; }
+.keuze:hover { background: var(--blue-soft); }
+.keuze[aria-pressed=true] { box-shadow: 0 0 0 3px var(--blue-ink); }
+.keuze.leeg { min-height: 132px; opacity: .5; }
+.keuze .maat { font: 600 1.15rem/1.4 var(--sign); font-variant-numeric: tabular-nums; }
+.keuze .sub { color: var(--muted); font-size: .88rem; }
+.profiel { display: block; width: 100%; height: 38px; margin: auto 0 6px; padding-top: 4px; }
+.profiel .grond { fill: var(--line); }
+.profiel .steil { fill: var(--red); }
+.training { margin: 20px 0 0; max-width: 64ch; }
+.training h2 { font-size: 1.25rem; margin: 0 0 2px; }
+.training .btn { margin-top: 10px; }
+.voorstellen h2, #kleding h2 { font-size: 1.35rem; }
+.voorstellen .status { color: var(--muted); }
+.voorstellen .keuzes { margin: 12px 0; }
 .schema { margin-top: 22px; }
 .schema label { display: grid; gap: 4px; font-weight: 600; margin: 14px 0; max-width: 420px; }
 .schema ul { margin: 0 0 12px; padding: 0; list-style: none; }
@@ -170,35 +211,36 @@ dialog small { font-weight: 400; color: var(--muted); }
 #kaart .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 .sleutel span::before { outline: 1px solid #fff; }
 .btn[aria-disabled=true] { opacity: .55; cursor: default; }
-.day .soort { font-weight: 600; display: block; }
-.keuze .wind { display: block; color: var(--muted); font-size: .88rem; }
-#kaart { height: clamp(320px, 56vh, 520px); border: 1px solid var(--line); border-radius: 12px; isolation: isolate; background: var(--night); }
+#kaart { height: clamp(320px, 56vh, 520px); border-radius: 12px; isolation: isolate; background: var(--night); }
 #kaart .leaflet-control-attribution { font-size: .7rem; }
 .onderkaart { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 10px; }
-.sleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
+.sleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; color: var(--muted); margin-top: 14px; }
+.routekop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin-top: 16px; }
+.onderweg { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 16px; }
+.onderweg li { display: flex; align-items: center; gap: 10px; }
+.onderweg .bord { font-size: 1.15rem; }
+.onderweg .bord svg { width: 32px; }
 .sleutel span::before { content: ""; display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: middle; background: var(--kleur); }
-#routeuit .facts { margin: 20px 0; }
+#routeuit .facts { margin: 16px 0 20px; }
 #routeuit .facts dt { color: var(--muted); }
 .knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn:disabled { opacity: .55; cursor: progress; }
-#route .klein { color: var(--muted); font-size: .92rem; margin-top: 16px; max-width: 68ch; }
 
-@media (max-width: 560px) {
-  header nav { width: 100%; }
-  header nav button { flex: 1; padding: 0 8px; }
-  .zone { grid-template-columns: 1fr; }
-  .item { grid-template-columns: 1fr; }
-  .routeform, .keuzes { grid-template-columns: 1fr; }
+@media (max-width: 640px) {
+  nav button { flex: 1; }
+  nav { gap: 8px; }
+  .facts { grid-template-columns: 1fr 1fr; }
+  .zone { grid-template-columns: 92px 1fr; }
+  .routeform, #keuzes { grid-template-columns: 1fr; }
+  #klimlijst { grid-template-columns: 1fr 1fr; }
 }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>Fietsplanner</h1>
-      <p id="status" role="status">Betekom. Weer wordt opgehaald.</p>
-    </div>
+    <h1>Fietsplanner</h1>
+    <p id="status" role="status">Betekom. Weer wordt opgehaald.</p>
     <nav aria-label="Onderdelen">
       <button type="button" data-view="rit" aria-current="page">Rit</button>
       <button type="button" data-view="route">Route</button>
@@ -213,7 +255,7 @@ dialog small { font-weight: 400; color: var(--muted); }
         <div class="days" id="days" role="group" aria-label="Kies een dag"></div>
         <div class="hours" id="hours" role="group" aria-label="Kies je startuur"></div>
         <div class="controls">
-          <p class="legend">Tik op je startuur. Wind in km/u, neerslag in mm.</p>
+          <p class="legend">Wind in km/u, neerslag in mm</p>
           <label class="dur">Duur
             <select id="dur">
               <option value="0.75">45 min</option><option value="1">1 uur</option>
@@ -224,8 +266,11 @@ dialog small { font-weight: 400; color: var(--muted); }
           </label>
         </div>
         <div id="result" aria-live="polite"></div>
-        <div id="voorstellen" class="voorstellen" hidden></div>
-        <div id="kleding"></div>
+        <div class="dagdeel">
+          <div id="kleding"></div>
+          <div id="voorstellen" class="voorstellen" hidden></div>
+        </div>
+        <div id="uitleg"></div>
         <details class="schema">
           <summary>Mijn schema en Garmin-ritten</summary>
           <label>Laatste examendag <small>Laat leeg als je geen examens hebt.</small> <input type="date" id="examens"></label>
@@ -238,13 +283,31 @@ dialog small { font-weight: 400; color: var(--muted); }
     </section>
 
     <section id="route" aria-label="Route maken" hidden>
-      <h2>Lus vanaf je startpunt</h2>
+      <h2>Maak je route</h2>
       <p id="routerit"></p>
       <form class="routeform" id="routeform" novalidate>
-        <label class="schuif"><span>Afstand <output id="kmuit" for="km">25 km</output></span>
-          <input id="km" type="range" min="10" max="150" step="1" value="25"></label>
-        <label class="schuif"><span>Hoogstens klimmen <output id="maxuit" for="maxhm">Geen grens</output></span>
-          <input id="maxhm" type="range" min="20" max="1010" step="10" value="1010"></label>
+        <div class="mix">
+          <div class="mixkop">
+            <div class="wissel" role="group" aria-label="Kies je rit op tijd of afstand">
+              <button type="button" data-eenheid="tijd" aria-pressed="false">Tijd</button>
+              <button type="button" data-eenheid="afstand" aria-pressed="true">Afstand</button>
+            </div>
+            <output id="kmuit" for="km">25 km</output>
+          </div>
+          <div id="balken" aria-hidden="true"></div>
+          <input id="km" class="kmschuif" type="range" min="10" max="150" step="1" value="25" aria-label="Lengte van je rit">
+          <div id="as" aria-hidden="true"></div>
+          <p class="mixsleutel" id="mixsleutel" aria-hidden="true"><span style="--kleur:var(--blue-ink)">Hoogtemeters binnen je grens</span><span style="--kleur:var(--line)">Wat hier kan</span></p>
+          <label class="schuif"><span>Klimmen <output id="maxuit" for="perkm">Geen grens</output></span>
+            <input id="perkm" type="range" min="1" max="6.5" step="0.5" value="6.5">
+            <span class="uiteinden"><span>Vlak</span><span>Heuvels</span></span></label>
+          <p id="mixuitleg"></p>
+        </div>
+        <div id="klimkeuze" role="group" aria-labelledby="klimkop">
+          <h3 id="klimkop">Zware klimmen</h3>
+          <p id="klimuitleg" role="status">Tik aan wat je wil rijden. Kies je niets, dan kies ik zelf.</p>
+          <div id="klimlijst"></div>
+        </div>
         <div class="routeacties">
           <label>Wegen
             <select id="profiel">
@@ -267,7 +330,12 @@ dialog small { font-weight: 400; color: var(--muted); }
         </div>
       </div>
       <div id="routeuit"></div>
-      <p class="klein">De route komt van BRouter, met kaartgegevens van OpenStreetMap. Je startpunt wordt daarvoor naar BRouter gestuurd en verder alleen op dit toestel bewaard. Rustig betekent: jaagpaden, kleine wegen en wegen met een fietspad. Kijk de route na voor je vertrekt: wegenwerken staan er niet in.</p>
+      <details>
+        <summary>Over deze routes</summary>
+        <p>De route komt van BRouter, met kaartgegevens van OpenStreetMap. Je startpunt wordt daarvoor naar BRouter gestuurd en verder alleen op dit toestel bewaard.</p>
+        <p>Rustig betekent: jaagpaden, kleine wegen en wegen met een fietspad. Kijk de route na voor je vertrekt: wegenwerken staan er niet in.</p>
+        <p>De klimmen zijn opgemeten met het hoogtemodel van Vlaanderen. Het getal op het bord is de steilte van de zwaarste 100 meter.</p>
+      </details>
     </section>
 
     <section id="kast" aria-label="Mijn kleren" hidden>
@@ -300,6 +368,7 @@ dialog small { font-weight: 400; color: var(--muted); }
     <label>Notitie <input name="notitie" maxlength="160" autocomplete="off"></label>
     <p id="formerr" role="alert" hidden></p>
     <div class="formacts">
+      <button type="button" class="kaal" id="weg">Verwijderen</button>
       <button type="button" class="btn" id="cancel">Annuleren</button>
       <button type="submit" class="btn primary">Bewaren</button>
     </div>
@@ -669,13 +738,13 @@ function kiesStandaard() {
 function toonTraining() {
   if (geenMoment) return '';
   const t = training(gekozenDag), i = besteMoment(gekozenDag, t.duur), z = zon[gekozenDag];
-  if (i < 0) return el('div', { class: 'training' }, el('h2', {}, t === RUST ? RUST.titel : `Voorstel: ${t.titel}`), el('p', {}, 'Er is op deze dag geen veilig moment met genoeg daglicht. Kies liever een andere dag.'));
+  if (i < 0) return el('div', { class: 'training' }, el('h2', {}, t === RUST ? RUST.titel : `Training: ${t.titel}`), el('p', {}, 'Er is op deze dag geen veilig moment met genoeg daglicht. Kies liever een andere dag.'));
   const u = uren[i].uur, deel = licht(gekozenDag, u, t.duur);
   const zicht = deel > 0.99 ? 'helemaal bij daglicht' : u < uurGetal(z.op) ? 'je vertrekt nog in de schemering' : 'op het einde schemert het';
   const gekozen = start === uren[i].tijd && duur === t.duur;
   return el('div', { class: 'training' },
-    el('h2', {}, t.kort === 'Rustdag' || t.kort === 'Examen' ? t.titel : `Voorstel: ${t.titel}`), el('p', {}, t.tekst),
-    el('p', {}, `Beste moment: ${uurTekst(u)} tot ${uurTekst(u + t.duur)}, ${zicht}.`),
+    el('h2', {}, t.kort === 'Rustdag' || t.kort === 'Examen' ? t.titel : `Training: ${t.titel}`),
+    el('p', {}, `${t.tekst} Beste moment: ${uurTekst(u)} tot ${uurTekst(u + t.duur)}, ${zicht}.`),
     !gekozen && el('button', { type: 'button', class: 'btn', onclick: () => { zetVoorstel(gekozenDag); toonUren(); toonResultaat(); } }, `Terug naar ${uurTekst(u)}, ${duurTekst(t.duur)}`));
 }
 
@@ -686,7 +755,7 @@ function toonDagen() {
     const t = uren.filter(u => u.datum === d).map(u => u.temp);
     return el('button', { type: 'button', class: 'day', 'aria-pressed': String(d === gekozenDag), onclick: () => kiesDag(d) },
       el('b', {}, d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(d, { weekday: 'long' }))),
-      el('span', { class: 'soort' }, training(d).kort), el('span', {}, `${rond(Math.min(...t))} tot ${rond(Math.max(...t))}°C`));
+      el('span', {}, training(d).kort), el('span', {}, `${rond(Math.min(...t))} tot ${rond(Math.max(...t))}°C`));
   }));
   toonGekozenDag();
 }
@@ -734,7 +803,7 @@ function markeer(scroll) {
 
 function toonResultaat() {
   const i = uren.findIndex(u => u.tijd === start), rit = maakRit(uren, i, duur), doel = $('#result');
-  $('#kleding').replaceChildren(); planVoorstel(rit);
+  $('#kleding').replaceChildren(); $('#uitleg').replaceChildren(); planVoorstel(rit);
   if (!rit) {
     doel.replaceChildren(el('div', { class: 'message' }, el('p', {}, 'De voorspelling loopt niet ver genoeg voor deze rit. Kies een vroeger uur of een kortere duur.')));
     return;
@@ -742,14 +811,14 @@ function toonResultaat() {
   const wanneer = `${hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' }))} om ${rit.uur}u, ${duurTekst(duur)}`;
   if (rit.stop || geenMoment) {
     const v = volgendeVeilige(i);
-    doel.replaceChildren(toonTraining(), el('div', { class: 'sign no' }, el('div', {},
+    doel.replaceChildren(el('div', { class: 'sign no' }, el('div', {},
       el('h2', {}, geenMoment ? 'Geen goed moment' : 'Niet rijden'),
       el('p', { class: 'when' }, geenMoment ? hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' })) : wanneer),
       el('p', { class: 'why' }, geenMoment ? 'Er is op deze dag geen veilig uur met genoeg daglicht meer.' : rit.stop.tekst),
       v >= 0
         ? el('button', { type: 'button', class: 'btn', onclick: () => { geenMoment = false; start = uren[v].tijd; gekozenDag = uren[v].datum; toonDagen(); toonUren(); toonResultaat(); $('#days').querySelector('[aria-pressed=true]')?.focus(); } },
             `Bekijk ${datumTekst(uren[v].datum, { weekday: 'long' })} ${uren[v].uur}u`)
-        : el('p', { class: 'why' }, 'Er is de komende dagen geen later veilig moment bij daglicht.'))));
+        : el('p', { class: 'why' }, 'Er is de komende dagen geen later veilig moment bij daglicht.'))), toonTraining());
     return;
   }
   const { zones, tips } = advies(rit, kleren);
@@ -759,18 +828,18 @@ function toonResultaat() {
     if (rit.uur < op || eind > onder) tips.push(`Je rijdt ${licht(rit.datum, rit.uur, duur) > 0 ? 'deels ' : ''}in het donker (zon op ${z.op}, onder ${z.onder}). Neem lichten mee.`);
   }
   const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
-  doel.replaceChildren(toonTraining(),
+  doel.replaceChildren(
     el('div', { class: 'sign' }, el('div', {},
       el('h2', {}, 'Je kan rijden'),
       el('p', { class: 'when' }, `${wanneer}, ongeveer ${rond(rit.v * duur)} km`),
       el('dl', { class: 'facts' }, feit('Temperatuur', `${rond(rit.temp)}°C`), feit('Voelt als', `${rond(rit.voelt)}°C`),
         feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`)))),
-    ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []));
+    ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []), toonTraining());
   $('#kleding').replaceChildren(
     el('div', { class: 'outfit' }, el('h2', {}, 'Dit doe je aan'),
       zones.map(zn => el('div', { class: 'zone' }, el('h3', {}, zn.naam), el('ol', {}, zn.stukken.map(s => el('li', {},
-        el('p', { class: 'name' }, s.naam), s.sub && el('p', { class: 'sub' }, s.sub), s.ruil && el('p', { class: 'swap' }, s.ruil))))))),
-    el('details', {}, el('summary', {}, 'Hoe is dit berekend?'),
+        el('p', { class: 'name' }, s.naam), s.sub && el('p', { class: 'sub' }, s.sub), s.ruil && el('p', { class: 'swap' }, s.ruil))))))));
+  $('#uitleg').replaceChildren(el('details', {}, el('summary', {}, 'Hoe is dit berekend?'),
       el('p', {}, `Je kledingregels volgen de gevoelstemperatuur bij ${rit.v} km/u rijsnelheid plus de wind. Het bereik van een kledingstuk, zoals 4 tot 14°C, wordt vergeleken met de gewone temperatuur.`),
       el('p', {}, `Kleding staat van binnen naar buiten. Veel wind is vanaf ${VEEL_WIND} km/u, regen vanaf 0,2 mm in een uur. De winter loopt van december tot en met februari.`),
       el('p', {}, 'Gladheid is een schatting op basis van sneeuw, ijzel, vorst aan de grond en neerslag in de 12 uur ervoor. Kijk altijd zelf naar de weg voor je vertrekt.')));
@@ -913,9 +982,7 @@ function toonKast() {
         x.vanaf > vandaag ? `Rond ${datumTekst(x.vanaf, { day: 'numeric', month: 'long', year: 'numeric' })}` : '', x.notitie].filter(Boolean).join('. ');
       return el('li', { class: 'item' },
         el('div', {}, el('p', { class: 'name' }, x.naam), sub && el('p', { class: 'sub' }, sub)),
-        el('div', { class: 'acts' },
-          el('button', { type: 'button', class: 'btn', 'aria-label': `${x.naam} aanpassen`, onclick: () => open(x) }, 'Aanpassen'),
-          el('button', { type: 'button', class: 'btn', 'aria-label': `${x.naam} verwijderen`, onclick: () => verwijder(x) }, 'Verwijderen')));
+        el('button', { type: 'button', class: 'kaal', 'aria-label': `${x.naam} aanpassen`, onclick: () => open(x) }, 'Aanpassen'));
     }))];
   });
   $('#items').replaceChildren(...(inhoud.length ? inhoud : [el('p', { class: 'message' }, 'Je kast is leeg. Voeg een kledingstuk toe om kledingadvies te krijgen.')]));
@@ -940,6 +1007,7 @@ function open(x) {
   bewerkt = x ?? null; form.reset(); $('#formerr').hidden = true;
   $('#dlgtitle').textContent = x ? 'Kledingstuk aanpassen' : 'Kledingstuk toevoegen';
   if (x) for (const veld of ['naam', 'soort', 'min', 'max', 'status', 'vanaf', 'notitie']) form.elements[veld].value = x[veld] ?? '';
+  $('#weg').hidden = !x;
   dlg.showModal();
 }
 form.addEventListener('submit', e => {
@@ -955,11 +1023,13 @@ form.addEventListener('submit', e => {
   if (bewerkt) Object.assign(bewerkt, stuk); else kleren.push(stuk);
   dlg.close(); bewaar();
 });
+$('#weg').addEventListener('click', () => { dlg.close(); verwijder(bewerkt); });
 $('#cancel').addEventListener('click', () => dlg.close());
 $('#add').addEventListener('click', () => open());
 
 /* ---------- Route: rekenen ---------- */
 const RAD = Math.PI / 180, RUSTIG = 'fastbike-verylowtraffic';
+const HEUVELS = 3.5;   // vanaf zoveel hoogtemeters per km zoeken we ook heuvelroutes
 // Punten zijn [lon, lat]; afstanden in km.
 function afstandKm(a, b) {
   const x = (b[0] - a[0]) * RAD * Math.cos((a[1] + b[1]) / 2 * RAD), y = (b[1] - a[1]) * RAD;
@@ -1030,22 +1100,22 @@ function heuvelKeuze(van, windUit, schaal, draai, spiegel, n) {
   const basis = legVorm(heuvelVorm(n), van, windUit, schaal, draai, spiegel);
   return { basis, keuze: basis.map(p => roosterPunten(p, Math.max(1, 0.13 * schaal))) };
 }
-function kiesHeuvels({ basis, keuze }, van) {
+function kiesHeuvels({ basis, keuze }, van, mild) {
   const h = x => hoogteKas[x.sleutel], thuis = roosterPunten(van, 0.9).map(h).find(x => x !== undefined) ?? 20, hoogtes = [thuis];
   const via = basis.map((p, i) => {
     const rij = keuze[i].filter(x => h(x) !== undefined).sort((a, b) => h(b) - h(a));
     if (!rij.length) return p;   // zonder hoogtes: gewoon het punt van de vorm
-    const x = i % 2 ? rij.at(-1) : rij[0];
+    const x = i % 2 ? rij.at(-1) : rij[mild ? rij.length >> 1 : 0];
     hoogtes.push(h(x));
     return x.q;
   });
   hoogtes.push(thuis);
   return { via, klim: hoogtes.reduce((s, x, i) => s + (i ? Math.max(0, x - hoogtes[i - 1]) : 0), 0) };
 }
-async function heuvelPunten(van, windUit, schaal, draai, spiegel, n) {
+async function heuvelPunten(van, windUit, schaal, draai, spiegel, n, mild) {
   const k = heuvelKeuze(van, windUit, schaal, draai, spiegel, n);
   await haalHoogtes(k.keuze.flat());
-  return kiesHeuvels(k, van).via;
+  return kiesHeuvels(k, van, mild).via;
 }
 const VORM_OMTREK = (() => { const p = [[0, 0], ...VORM, [0, 0]]; let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; })();
 
@@ -1116,9 +1186,110 @@ function drukkeKm(wegen) {
   return wegen.slice(1).reduce((s, r) => s + (/highway=(trunk|primary|secondary|tertiary)|estimated_traffic_class=[4-7]/.test(r[t]) && !/cycleway(:\w+)?=(track|lane|opposite_track)|highway=cycleway|bicycle_road=yes/.test(r[t]) ? r[d] / 1000 : 0), 0);
 }
 function routeTitel(r) {
+  if (r.klimmen?.length) {
+    const namen = r.klimmen.map(k => KLIMMEN[k.nr].zin);
+    return namen.length > 3 ? `Over ${namen.length} zware klimmen` : 'Over ' + opsomming(namen);
+  }
   const namen = Object.entries(r.water).filter(([, km]) => km >= 1.5).sort((a, b) => b[1] - a[1]).map(([n]) => n);
-  return !namen.length ? 'Over kleine wegen' : 'Langs ' + (namen.length === 1 ? namen[0] : `${namen.slice(0, -1).join(', ')} en ${namen.at(-1)}`);
+  return namen.length ? 'Langs ' + opsomming(namen) : 'Over kleine wegen';
 }
+
+/* Zware klimmen, opgemeten met het Digitaal Hoogtemodel Vlaanderen (1 m): lengte en hoogte in m, steil = % over de steilste 100 m, punten = voet, midden, top.
+   Daarna een punt voorbij de top, zodat de route niet langs dezelfde weg terugkeert. */
+const KLIMMEN = [
+  ['Chartreuzenberg', 'de Chartreuzenberg', 'Holsbeek', 440, 37, 12, [[4.75937, 50.91792], [4.75695, 50.91679], [4.75646, 50.91488]], [4.76238, 50.9124]],
+  ['Meesberg', 'de Meesberg', 'Holsbeek', 710, 42, 9, [[4.75836, 50.91998], [4.75463, 50.91785], [4.75079, 50.91578]], [4.74616, 50.91262], '200 m kasseien'],
+  ['Het Rot', 'het Rot', 'Gelrode', 780, 26, 5, [[4.80711, 50.96499], [4.81072, 50.96262], [4.81415, 50.96019]], [4.80633, 50.95689]],
+  ['Donkerstraat', 'de Donkerstraat', 'Gelrode', 510, 33, 10, [[4.79875, 50.96245], [4.79876, 50.96017], [4.79875, 50.9579]], [4.80633, 50.95689]],
+  ['Eikelberg', 'de Eikelberg', 'Gelrode', 190, 17, 10, [[4.80454, 50.97326], [4.80418, 50.97248], [4.80428, 50.97163]], [4.80266, 50.97018]],
+  ['Papenakkerstraat', 'de Papenakkerstraat', 'Aarschot', 310, 21, 10, [[4.81362, 50.97664], [4.81409, 50.97534], [4.81395, 50.97407]], [4.81286, 50.97069]],
+  ['Schoonhovendreef', 'de Schoonhovendreef', 'Aarschot', 490, 37, 14, [[4.84762, 50.9799], [4.84507, 50.97841], [4.84245, 50.9769]], [4.84153, 50.97636]],
+  ['Maaldersstraat', 'de Maaldersstraat', 'Aarschot', 130, 17, 14, [[4.83465, 50.98355], [4.8344, 50.98298], [4.83431, 50.98244]], [4.83516, 50.98164]]
+].map(([naam, zin, plaats, lengte, hoogte, steil, punten, verder, noot]) => ({ naam, zin, plaats, lengte, hoogte, steil, punten, verder, noot, weg: lengte / 1000 + 1.1 * afstandKm(punten.at(-1), verder) }));
+const OMWEG = 1.3, somVan = (rij, f) => rij.reduce((t, x) => t + f(x), 0);
+const maskVan = rij => somVan(rij, i => 1 << i);
+// Kortste volgorde voor elke combinatie van klimmen: tochten[combinatie][laatste klim] = { L, rij }.
+let tochtenKas = {};
+function klimTochten(van) {
+  const sleutel = van.join();
+  if (tochtenKas.sleutel === sleutel) return tochtenKas.t;
+  const n = KLIMMEN.length, d = (a, b) => OMWEG * afstandKm(a, b), t = Array.from({ length: 1 << n }, () => Array(n).fill(null));
+  for (let m = 1; m < 1 << n; m++) for (let l = 0; l < n; l++) {
+    if (!(m >> l & 1)) continue;
+    const { punten, weg } = KLIMMEN[l], rest = m ^ 1 << l;
+    if (!rest) { t[m][l] = { L: d(van, punten[0]) + weg, rij: [l] }; continue; }
+    for (let p = 0; p < n; p++) if (rest >> p & 1) {
+      const L = t[rest][p].L + d(KLIMMEN[p].verder, punten[0]) + weg;
+      if (!t[m][l] || L < t[m][l].L) t[m][l] = { L, rij: [...t[rest][p].rij, l] };
+    }
+  }
+  tochtenKas = { sleutel, t };
+  return t;
+}
+const naarHuis = (van, l) => OMWEG * afstandKm(KLIMMEN[l].verder, van);
+// Hoe lang is de kortste lus langs al deze klimmen?
+const klimAfstand = (van, rij) => rij.length ? Math.min(...rij.map(l => klimTochten(van)[maskVan(rij)][l].L + naarHuis(van, l))) : 0;
+// Lussen van ongeveer `doel` km over een of meer klimmen. Te kort? Dan vullen we aan, liefst langs het water.
+function klimLussen(van, doel, windUit, { moet = [], max = null, alleen = 0 } = {}) {
+  const tochten = klimTochten(van), uit = [], vulling = [];
+  const thuis = KETTING.map(p => OMWEG * afstandKm(van, p));
+  for (let a = 0; a < KETTING.length; a++) for (let b = 0; b < KETTING.length; b++) if (thuis[b] < doel / 2)
+    vulling.push({ punten: Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => KETTING[a + i * Math.sign(b - a)]), L: 1.08 * Math.abs(KETTINGKM[a] - KETTINGKM[b]) + thuis[b], water: Math.abs(KETTINGKM[a] - KETTINGKM[b]) });
+  for (let h = 0; h < 360; h += 30) for (let r = 4; r < doel / 3; r += 4) for (const z of [35, -35]) {
+    const p = verplaats(van, h, r), q = verplaats(van, h + z, r);
+    vulling.push({ punten: [p, q], L: OMWEG * (afstandKm(p, q) + r), water: 0 });
+  }
+  const erheen = KLIMMEN.map(k => vulling.map(v => OMWEG * afstandKm(k.verder, v.punten[0])));
+  const voegToe = (tocht, v, L) => {
+    const lijn = [van, ...tocht.rij.flatMap(i => [KLIMMEN[i].punten[0], KLIMMEN[i].verder]), ...(v ? v.punten : []), van];
+    const xy = lijn.map(p => [(p[0] - van[0]) * 70.2, (p[1] - van[1]) * 111.2]);
+    let opp = 0, wind = 0, som = 0;
+    for (let i = 1; i < xy.length; i++) {
+      const [x0, y0] = xy[i - 1], [x1, y1] = xy[i], d = Math.hypot(x1 - x0, y1 - y0);
+      opp += (x0 * y1 - x1 * y0) / 2;
+      wind += (som + d / 2 < doel / 2.4 ? 1 : -1) * ((x1 - x0) * Math.sin(windUit * RAD) + (y1 - y0) * Math.cos(windUit * RAD)); som += d;
+    }
+    const zwaar = somVan(tocht.rij, i => KLIMMEN[i].hoogte * KLIMMEN[i].steil) / 350;
+    uit.push({ rij: tocht.rij, vul: v, score: 0.9 * (1 - Math.exp(-zwaar / 2)) + 0.6 * (v?.water ?? 0) / L + 0.4 * wind / (som || 1) + 9 * Math.min(0.045, Math.abs(opp) / L / L) - 1.5 * Math.abs(L - doel) / doel });
+  };
+  const maskers = alleen ? [alleen] : moet.length ? [maskVan(moet)] : tochten.map((_, m) => m).slice(1);
+  for (const m of maskers) {
+    const rij = KLIMMEN.map((_, i) => i).filter(i => m >> i & 1);
+    if (!moet.length && max !== null && somVan(rij, i => KLIMMEN[i].hoogte) + 1.2 * doel > max) continue;
+    for (const l of rij.sort((p, q) => tochten[m][p].L + naarHuis(van, p) - tochten[m][q].L - naarHuis(van, q)).slice(0, moet.length ? 4 : 2)) {
+      const tocht = tochten[m][l], kaal = tocht.L + naarHuis(van, l);
+      if (Math.abs(kaal - doel) <= 0.07 * doel || moet.length && kaal > doel) voegToe(tocht, null, kaal);
+      if (kaal < doel) vulling.forEach((v, i) => { const L = tocht.L + erheen[l][i] + v.L; if (Math.abs(L - doel) <= 0.05 * doel) voegToe(tocht, v, L); });
+    }
+  }
+  return uit.sort((p, q) => q.score - p.score).slice(0, 1500);
+}
+function klimPunten({ rij, vul }) {
+  const w = vul?.punten ?? [], n = Math.min(4, w.length);
+  return [...rij.flatMap(i => [...KLIMMEN[i].punten.map(p => Object.assign([...p], { klim: true })), KLIMMEN[i].verder]), ...Array.from({ length: n }, (_, i) => w[n < 2 ? 0 : Math.round(i * (w.length - 1) / (n - 1))])];
+}
+// Lijken twee klimlussen te veel op elkaar?
+function zelfdeKlimlus(p, q) {
+  const samen = p.rij.filter(i => q.rij.includes(i)).length / Math.max(p.rij.length, q.rij.length);
+  const m = x => x.vul ? x.vul.punten[x.vul.punten.length >> 1] : null, a = m(p), b = m(q);
+  return samen > 0.67 && (a && b ? afstandKm(a, b) < 4 : a === b && p.rij.join() === q.rij.join());
+}
+// Welke klimmen rijd je echt van voet tot top, en na hoeveel km?
+function klimmenIn({ lijn, cum }) {
+  const p = [], uit = [];
+  for (let k = 0; k < cum.at(-1); k += 0.02) p.push(puntOp(lijn, cum, k));
+  const bij = (a, b) => Math.abs(a[1] - b[1]) < 0.0004 && afstandKm(a, b) < 0.035;
+  KLIMMEN.forEach((klim, nr) => {
+    const [voet, midden, top] = klim.punten, ver = Math.ceil((1.25 * klim.lengte + 80) / 20);
+    for (let i = 0; i < p.length; i++) {
+      if (!bij(p[i], voet)) continue;
+      const m = p.slice(i, i + ver).findIndex(x => bij(x, midden));
+      if (m > 0 && p.slice(i + m, i + ver).some(x => bij(x, top))) { uit.push({ nr, km: i * 0.02 }); return; }
+    }
+  });
+  return uit.sort((a, b) => a.km - b.km);
+}
+const opsomming = r => r.length < 2 ? r.join('') : `${r.slice(0, -1).join(', ')} en ${r.at(-1)}`;
 
 const wacht = ms => new Promise(ok => setTimeout(ok, ms));
 let vorigeVraag = 0;
@@ -1158,13 +1329,16 @@ const ruweKlim = lijn => lijn.reduce((s, p, i) => s + (i ? Math.max(0, (p[2] ?? 
 function knipUitstappen(route, via) {
   const { lijn, cum } = route, stukken = [];
   let vanaf = 0;
-  for (const p of via) {
-    let i0 = vanaf, d = Infinity;
-    for (let i = vanaf; i < lijn.length; i++) { const x = afstandKm(lijn[i], p); if (x < d) { d = x; i0 = i; } }
-    vanaf = i0;
+  const plekken = via.map(p => {
+    let d = Infinity;
+    for (let i = vanaf; i < lijn.length; i++) { const x = afstandKm(lijn[i], p); if (x < d) { d = x; vanaf = i; } }
+    return cum[vanaf];
+  });
+  for (const [nr, midden] of plekken.entries()) {
+    if (via[nr].klim) continue;   // een klim blijft altijd in de route, ook als je langs dezelfde weg terugkeert
     let s = 0;
-    const midden = cum[i0], max = Math.min(midden, cum.at(-1) - midden) - 0.3;
-    while (s + 0.02 < max && afstandKm(puntOp(lijn, cum, midden - s - 0.02), puntOp(lijn, cum, midden + s + 0.02)) < 0.025) s += 0.02;
+    const max = Math.min(midden, cum.at(-1) - midden) - 0.3, klimmen = plekken.filter((_, j) => via[j].klim).map(x => Math.abs(x - midden));
+    while (s + 0.02 < Math.min(max, ...klimmen) && afstandKm(puntOp(lijn, cum, midden - s - 0.02), puntOp(lijn, cum, midden + s + 0.02)) < 0.025) s += 0.02;
     if (s < 0.06) continue;
     const vorig = stukken.at(-1);
     if (vorig && midden - s <= vorig[1]) vorig[1] = Math.max(vorig[1], midden + s); else stukken.push([midden - s, midden + s]);
@@ -1223,7 +1397,7 @@ async function pasLusAan({ van, km, max, windUit, profiel }, maakVia, schaal, st
     const L = route.cum.at(-1), fout = Math.abs(L - km) / km;
     route.dubbel = dubbeleKm(route);
     route.schaal = schaal;
-    route.dek = wegdek(route.wegen); route.druk = Math.min(L, drukkeKm(route.wegen)); route.water = langsWater(route); route.titel = routeTitel(route);
+    route.dek = wegdek(route.wegen); route.druk = Math.min(L, drukkeKm(route.wegen)); route.water = langsWater(route); route.klimmen = klimmenIn(route); route.titel = routeTitel(route);
     route.score = 1.5 * fout + 4 * route.dubbel / L + 0.3 * windVerlies(route, windUit) + 1.5 * route.druk / L + 2 * route.dek.onverhard / L + (max === null ? 0 : 3 * Math.max(0, route.stijging - max) / Math.max(max, 50));
     if (!beste || route.score < beste.score) beste = route;
     if (fout <= 0.07) break;
@@ -1235,7 +1409,7 @@ async function pasLusAan({ van, km, max, windUit, profiel }, maakVia, schaal, st
 
 // Zoekt drie duidelijk verschillende lussen onder het maximum aantal hoogtemeters. `gevonden(route)` meldt elke lus meteen.
 async function zoekDrie(vraag, voortgang, gevonden) {
-  const { van, km, max, windUit, variant } = vraag;
+  const { van, km, max, windUit, variant, moet = [], klim = false } = vraag;
   const b = [0, 20, -20, 55, -55][variant % 5], m = variant % 2 ? -1 : 1, basisSchaal = km / (VORM_OMTREK * 1.25);
   const n = Math.min(11, Math.max(5, 2 * Math.round(km / 14) + 1));
   const vlak = (d, sp) => async sch => legVorm(VORM, van, windUit, sch, b + d, sp);
@@ -1246,16 +1420,20 @@ async function zoekDrie(vraag, voortgang, gevonden) {
     return p.map((x, i) => keuze[i].filter(q => hoogteKas[q.sleutel] !== undefined).sort((u, v) => hoogteKas[u.sleutel] - hoogteKas[v.sleutel])[0]?.q ?? x);
   };
   let proeven;
-  if (max !== null && max / km < 4) {
+  if (max !== null && max / km < HEUVELS) {
     proeven = [laag(0, m), vlak(38, -m), vlak(-38, m), laag(65, -m), laag(-65, m), vlak(0, -m), laag(100, m), laag(-100, -m)];
   } else {
-    // Ruimte om te klimmen: neem ook heuvellussen, zodat er iets te kiezen valt.
-    const opties = [0, 35, -35, 70, -70].map((d, i) => ({ d, sp: i % 2 ? -m : m })).map(o => ({ ...o, k: heuvelKeuze(van, windUit, basisSchaal, b + o.d, o.sp, n) }));
-    await haalHoogtes(opties.flatMap(o => o.k.keuze.flat()));
-    for (const o of opties) { o.klim = kiesHeuvels(o.k, van).klim; o.waarde = (max !== null && o.klim > 0.9 * max ? -1 : o.klim / km / 8) + 0.5 * Math.cos(o.d * RAD); }
+    // Ruimte om te klimmen: vergelijk eerst op de hoogtekaart hoeveel elke richting klimt.
+    const richtingen = [0, 35, -35, 70, -70, 105, -105].map((d, i) => ({ d, sp: i % 2 ? -m : m })).map(o => ({ ...o, k: heuvelKeuze(van, windUit, basisSchaal, b + o.d, o.sp, n) }));
+    await haalHoogtes(richtingen.slice(0, 4).flatMap(o => o.k.keuze.flat())); await haalHoogtes(richtingen.slice(4).flatMap(o => o.k.keuze.flat()));
+    const opties = richtingen.flatMap(o => [false, true].map(mild => ({ ...o, mild, klim: kiesHeuvels(o.k, van, mild).klim })));
+    // Met een grens: zo dicht mogelijk onder de grens. Zonder grens: veel klimmen en een goede wind.
+    for (const o of opties) o.waarde = max !== null ? -Math.abs(o.klim - 0.8 * max) / max + 0.1 * Math.cos(o.d * RAD) : o.klim / km / 8 + 0.5 * Math.cos(o.d * RAD);
     opties.sort((p, q) => q.waarde - p.waarde);
-    const heuvel = o => sch => heuvelPunten(van, windUit, sch, b + o.d, o.sp, n);
-    proeven = [vlak(0, m), heuvel(opties[0]), vlak(38, -m), vlak(-38, m), heuvel(opties[1]), laag(65, -m), laag(-65, m)];
+    const heuvels = [];
+    for (const o of opties) if (heuvels.length < 4 && heuvels.every(h => h.d !== o.d)) heuvels.push(o);
+    const heuvel = o => sch => heuvelPunten(van, windUit, sch, b + o.d, o.sp, n, o.mild);
+    proeven = [...heuvels.map(heuvel), vlak(0, m), vlak(38, -m), vlak(-38, m)];
   }
 
   proeven = proeven.map(maak => ({ maak, soort: 'vorm' }));
@@ -1269,10 +1447,25 @@ async function zoekDrie(vraag, voortgang, gevonden) {
       const nieuw = waterLussen(van, doel, windUit).sort((p, q) => q.score + gelijkenis(q, l) - p.score - gelijkenis(p, l))[0];
       return waterPunten(nieuw ?? l);
     } }));
-    proeven = [...water.slice(0, 2), proeven[0], ...water.slice(2), ...proeven.slice(1)];
+    proeven = max === null ? [water[0], proeven[0], water[1], ...water.slice(2), ...proeven.slice(4), ...proeven.slice(1, 4)].filter(Boolean)
+      : max / km >= HEUVELS ? [...proeven.slice(0, 3), ...water.slice(0, 1), proeven[3], ...water.slice(1), ...proeven.slice(4)]
+        : [...water.slice(0, 2), proeven[0], ...water.slice(2), ...proeven.slice(1)];
   }
 
-  const goed = [], reserve = [], factoren = { vorm: 1, water: 1 };
+  // Zware klimmen: zelf gekozen, of vanzelf als er genoeg hoogtemeters mogen.
+  if (moet.length || klim && (max === null || max / km >= HEUVELS)) {
+    const gekozen = [];
+    for (const l of klimLussen(van, km, windUit, { moet, max })) if (gekozen.length < 5 + 3 * variant && !gekozen.some(g => zelfdeKlimlus(l, g))) gekozen.push(l);
+    const lussen = gekozen.slice(gekozen.length > 3 * variant ? 3 * variant : 0).map(l => ({ soort: 'klim', maak: async sch => {
+      const doel = km * sch / basisSchaal;
+      if (Math.abs(doel - km) < 0.01 * km) return klimPunten(l);
+      const nieuw = klimLussen(van, doel, windUit, { moet, max, alleen: maskVan(l.rij) });
+      return klimPunten(nieuw.find(x => zelfdeKlimlus(x, l)) ?? nieuw[0] ?? l);
+    } }));
+    proeven = moet.length ? lussen : max !== null ? [...lussen.slice(0, 3), ...proeven] : [lussen[0], proeven[0], ...lussen.slice(1, 3), ...proeven.slice(1)].filter(Boolean);
+  }
+
+  const goed = [], reserve = [], factoren = { vorm: 1, water: 1, klim: 1 }, mist = r => moet.filter(i => !r.klimmen.some(k => k.nr === i)).length;
   let teller = 0, laagste = Infinity, onderbroken = false, laatsteFout = null;
   const neem = r => { goed.push(r); gevonden(r); };
   for (const { maak, soort } of proeven) {
@@ -1284,8 +1477,10 @@ async function zoekDrie(vraag, voortgang, gevonden) {
       factoren[soort] = Math.min(1.5, Math.max(0.6, r.schaal / basisSchaal * km / L));   // leert hoeveel de wegen hier omlopen
       laagste = Math.min(laagste, r.stijging);
       if (max !== null && r.stijging > max) continue;
+      if (soort === 'klim' && (moet.length ? mist(r) : !r.klimmen.length)) { reserve.push(r); continue; }
       const zelfde = Math.max(0, ...goed.map(g => overlap(r, g)));
-      if (zelfde < 0.6 && Math.abs(L - km) / km <= 0.12 && r.dubbel / L < 0.12 && r.druk / L < 0.2 && r.dek.onverhard / L < 0.1) neem(r);
+      if (zelfde < (moet.length ? 0.8 : 0.6) && Math.abs(L - km) / km <= 0.12 && r.dubbel / L < 0.12 && r.druk / L < 0.2 && r.dek.onverhard / L < 0.1
+        && !(max !== null && max / km >= HEUVELS && r.stijging / L < 0.4 * max / km)) neem(r);
       else reserve.push(r);
     } catch (e) {
       laatsteFout = e;
@@ -1295,8 +1490,9 @@ async function zoekDrie(vraag, voortgang, gevonden) {
     }
   }
   // Te weinig? Vul aan met lussen die iets minder goed passen, maar wel onder het maximum blijven.
-  for (const r of reserve.sort((p, q) => p.score - q.score)) {
-    if (goed.length < 3 && goed.every(g => overlap(r, g) < 0.8)) neem(r);
+  const heuvelachtig = max !== null && max / km >= HEUVELS;
+  for (const r of reserve.sort((p, q) => mist(p) - mist(q) || (heuvelachtig ? q.stijging - p.stijging : p.score - q.score))) {
+    if (goed.length < 3 && goed.every(g => overlap(r, g) < (moet.length ? 0.9 : 0.8))) neem(r);
   }
   if (!goed.length && laagste === Infinity) throw laatsteFout;
   return { aantal: goed.length, laagste, onderbroken };
@@ -1348,8 +1544,17 @@ const THUIS = [PLAATS.lon, PLAATS.lat], HEEN = '#0b4a99', TERUG = '#d0460a';
 let startpunt = store.get('fiets.start', null), kaart = null, speld = null, lagen = null;
 if (!Array.isArray(startpunt) || startpunt.length !== 2 || !startpunt.every(Number.isFinite) || Math.abs(startpunt[0]) > 180 || Math.abs(startpunt[1]) > 85) startpunt = THUIS;
 let routes = [], route = null, variant = 0, kmZelf = false, zoekt = false;
-const maxNu = () => +$('#maxhm').value >= GEEN_MAX ? null : +$('#maxhm').value;
-const GEEN_MAX = 1010;   // helemaal rechts op de slider
+const VRIJ = 6.5;   // helemaal rechts op de schuif: geen grens
+const maxNu = km => +$('#perkm').value >= VRIJ ? null : rond(+$('#perkm').value * km);
+// Hoeveel je per km kan klimmen op een heuvellus vanaf Betekom, gemeten met echte routes: [km, m per km].
+const KLIM = [[10, 3.4], [20, 5.2], [30, 5.4], [40, 6.9], [60, 5], [85, 4.1], [120, 5], [140, 5.6], [150, 5.6]];
+function kanKlimmen(km) {
+  if (afstandKm(startpunt, THUIS) > 8) return null;   // verder weg weten we het niet
+  const i = Math.max(1, Math.min(KLIM.length - 1, KLIM.findIndex(k => k[0] >= km) < 0 ? KLIM.length - 1 : KLIM.findIndex(k => k[0] >= km)));
+  const [[a, x], [b, y]] = [KLIM[i - 1], KLIM[i]], f = Math.max(0, Math.min(1, (km - a) / (b - a)));
+  return km * (x + f * (y - x));
+}
+let eenheid = store.get('fiets.eenheid') === 'tijd' ? 'tijd' : 'afstand';
 $('#profiel').value = store.get('fiets.wegen') === 'fastbike' ? 'fastbike' : RUSTIG;
 if (!$('#profiel').value) $('#profiel').selectedIndex = 0;
 
@@ -1391,9 +1596,9 @@ function toonRouteRit() {
   const w = gemWind(rit);
   $('#maak').disabled = zoekt; $('#andere').setAttribute('aria-disabled', String(zoekt));
   $('#andere').hidden = !routes.length && !zoekt;
-  $('#routerit').textContent = `Voor ${ritNaam(rit)}, met wind uit ${streek(w.uit)} van ${rond(w.kmu)} km/u.`;
+  $('#routerit').textContent = `${hoofdletter(ritNaam(rit))}, wind uit ${streek(w.uit)}, ${rond(w.kmu)} km/u`;
   if (!kmZelf) $('#km').value = Math.max(10, rond(rit.v * duur));
-  toonSliders();
+  toonSliders(); toonKlimmen();
   if (zoekt) return;
   const m = [];
   if (rit.stop) m.push(`Niet rijden op dit moment. ${rit.stop.tekst}`);
@@ -1411,10 +1616,55 @@ function wisRoute(houVariant) {
   lagen?.clearLayers(); $('#keuzes').replaceChildren(); $('#routeuit').replaceChildren(); if (!houVariant) $('#andere').hidden = true;
 }
 function toonSliders() {
-  const km = $('#km').value, max = +$('#maxhm').value;
-  $('#kmuit').textContent = `${km} km`; $('#km').setAttribute('aria-valuetext', `${km} kilometer`);
-  $('#maxuit').textContent = max >= GEEN_MAX ? 'Geen grens' : `${max} m`;
-  $('#maxhm').setAttribute('aria-valuetext', max >= GEEN_MAX ? 'Geen grens' : `Hoogstens ${max} hoogtemeters`);
+  const km = +$('#km').value, v = huidigeRit()?.v ?? snelheid(nuBrussel()), max = maxNu(km), perKm = +$('#perkm').value;
+  const tijd = km < v ? `${rond(km / v * 60)} min` : uurTekst(km / v), tienden = x => Math.round(x / 5) * 5, kan = kanKlimmen(km);
+  $('#kmuit').textContent = eenheid === 'tijd' ? `${tijd}, ${km} km` : `${km} km, ${tijd}`;
+  $('#km').setAttribute('aria-valuetext', `${km} kilometer, ${tijd} bij ${v} km per uur`);
+  const soort = perKm >= VRIJ ? 'Geen grens' : perKm <= 1.5 ? 'Vlak' : perKm <= 3 ? 'Licht golvend' : 'Heuvels';
+  $('#maxuit').textContent = max === null ? soort : `Hoogstens ${max} m`;
+  $('#perkm').setAttribute('aria-valuetext', perKm >= VRIJ ? soort : `${soort}, hoogstens ${komma(perKm)} meter per kilometer`);
+  $('#mixuitleg').textContent = [max !== null && `${soort}, tot ${komma(perKm)} m per km.`, kan !== null && `Op ${km} km kan je hier ongeveer ${tienden(kan)} m klimmen.`].filter(Boolean).join(' ');
+  $('#mixsleutel').hidden = kan === null || max === null;
+  const lengtes = Array.from({ length: 15 }, (_, i) => 10 * (i + 1)), hoog = lengtes.map(k => kanKlimmen(k) ?? maxNu(k) ?? k), top = Math.max(...hoog), nu = Math.min(14, Math.max(0, Math.round(km / 10) - 1));
+  $('#balken').replaceChildren(...lengtes.map((k, i) => el('span', { class: i === nu ? 'nu' : '', 'data-km': k },
+    el('i', { style: `height:${(100 * hoog[i] / top).toFixed(1)}%;--deel:${(100 * Math.min(1, (maxNu(k) ?? Infinity) / hoog[i])).toFixed(0)}%` }))));
+  const punten = eenheid === 'tijd' ? [1, 2, 3, 4, 5, 6].filter(u => u * v <= 150).map(u => [u * v, `${u}u`]) : [10, 50, 100, 150].map(k => [k, `${k} km`]);
+  $('#as').replaceChildren(...punten.map(([k, t]) => el('span', { style: `left:${((k / 10 - 0.5) / 15 * 100).toFixed(2)}%` }, t)));
+  document.querySelectorAll('.wissel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.eenheid === eenheid)));
+}
+
+// Het Belgische gevarenbord voor een steile helling, met de echte steilte ernaast.
+const BORD = '<svg viewBox="0 0 60 54" aria-hidden="true"><path d="M30 5L55.5 49H4.5Z" fill="#fff" stroke="#bd1620" stroke-width="7" stroke-linejoin="round"/><path d="M15 45.500H43.500V32Z" fill="#11212c"/></svg>';
+function maakBord(steil) { const n = el('span', { class: 'bord' }); n.innerHTML = BORD; n.append(`${steil}%`); return n; }
+const gekozenKlimmen = new Set();
+const klimmenDichtbij = () => klimAfstand(startpunt, [0]) < 60;
+function toonKlimmen() {
+  $('#klimkeuze').hidden = !klimmenDichtbij();
+  const focus = [...$('#klimlijst').children].indexOf(document.activeElement);
+  $('#klimlijst').replaceChildren(...KLIMMEN.map((k, i) => el('button', { type: 'button', class: 'klim', 'aria-pressed': String(gekozenKlimmen.has(i)), onclick: () => kiesKlim(i) },
+    maakBord(k.steil), el('span', {}, el('b', {}, k.naam), el('span', { class: 'sub' }, `${k.plaats}, ${k.lengte} m${k.noot ? `, ${k.noot}` : ''}`)))));
+  if (focus >= 0) $('#klimlijst').children[focus].focus();
+}
+function kiesKlim(i) {
+  gekozenKlimmen.has(i) ? gekozenKlimmen.delete(i) : gekozenKlimmen.add(i);
+  const rij = [...gekozenKlimmen], nodig = Math.min(150, Math.ceil(1.1 * klimAfstand(startpunt, rij))), hm = somVan(rij, j => KLIMMEN[j].hoogte), regels = [];
+  if (rij.length && nodig > +$('#km').value) { $('#km').value = nodig; kmZelf = true; regels.push(`Je afstand staat nu op ${nodig} km, zodat alles erin past.`); }
+  const km = +$('#km').value, max = maxNu(km);
+  if (rij.length && max !== null && hm + 1.5 * km > max) { $('#perkm').value = VRIJ; store.set('fiets.perkm', VRIJ); regels.push('Je grens voor hoogtemeters staat uit, anders passen deze klimmen niet.'); }
+  $('#klimuitleg').textContent = !rij.length ? KLIMTEKST : [`${rij.length} gekozen, samen ${hm} m omhoog.`, ...regels].join(' ');
+  toonSliders(); toonKlimmen();
+}
+const KLIMTEKST = 'Tik aan wat je wil rijden. Kies je niets, dan kies ik zelf.';
+// Hoogteprofiel van een route, met de klimmen in het rood.
+function profiel(r) {
+  const n = 120, L = r.cum.at(-1), z = [];
+  for (let i = 0, j = 0; i <= n; i++) { while (j < r.cum.length - 1 && r.cum[j] < L * i / n) j++; z.push(r.lijn[j][2] ?? 0); }
+  const laag = Math.min(...z), hoog = Math.max(laag + 50, ...z), y = v => (39 - 36 * (v - laag) / (hoog - laag)).toFixed(1);
+  const vlak = (a, b) => `M${a} 40` + z.slice(a, b + 1).map((v, i) => `L${a + i} ${y(v)}`).join('') + `L${b} 40Z`;
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', `0 0 ${n} 40`); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('class', 'profiel'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = `<path class="grond" d="${vlak(0, n)}"/>` + r.klimmen.map(k => { const a = Math.min(n - 1, Math.floor(k.km / L * n)); return `<path class="steil" d="${vlak(a, Math.min(n, Math.max(a + 1, Math.ceil((k.km + KLIMMEN[k.nr].lengte / 1000) / L * n))))}"/>`; }).join('');
+  return s;
 }
 
 // Koppelt een route aan een rit: wind, naam en bestandsnaam.
@@ -1426,7 +1676,7 @@ function kleedAan(r, rit, tijd, km, nr) {
 let voorstel = { sleutel: '', routes: [], bezig: false, melding: '' }, voorstelNr = 0, voorstelTimer;
 const isRoute = r => r && Array.isArray(r.lijn) && r.lijn.length > 1 && r.lijn.every(p => Array.isArray(p) && p.length >= 2 && p.length <= 3 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85)
   && ['stijging', 'dubbel', 'druk'].every(k => r[k] >= 0 && r[k] < 1e4) && ['kassei', 'onverhard'].every(k => r.dek?.[k] >= 0 && r.dek[k] < 1e4) && r.water && Object.values(r.water).every(x => x >= 0 && x < 1e4);
-const pakUit = r => { const uit = { lijn: r.lijn, cum: cumulatief(r.lijn), stijging: r.stijging, dubbel: r.dubbel, druk: r.druk, dek: r.dek, water: Object.fromEntries(WATER.map(([n]) => [n, r.water[n]]).filter(x => x[1])) }; uit.titel = routeTitel(uit); return uit; };
+const pakUit = r => { const uit = { lijn: r.lijn, cum: cumulatief(r.lijn), stijging: r.stijging, dubbel: r.dubbel, druk: r.druk, dek: r.dek, water: Object.fromEntries(WATER.map(([n]) => [n, r.water[n]]).filter(x => x[1])) }; uit.klimmen = klimmenIn(uit); uit.titel = routeTitel(uit); return uit; };
 const bewaardeVoorstellen = () => { const x = store.get('fiets.voorstellen', []); return Array.isArray(x) ? x.filter(v => v && Number.isFinite(v.t) && v.t <= Date.now() && Date.now() - v.t < 14 * 864e5 && Array.isArray(v.routes) && v.routes.length === 3 && v.routes.every(isRoute)) : []; };
 function stopVoorstel() {
   voorstelNr++; clearTimeout(voorstelTimer);
@@ -1436,14 +1686,15 @@ function planVoorstel(rit) {
   const doel = $('#voorstellen');
   doel.hidden = !rit || !!rit.stop || geenMoment;
   if (doel.hidden) return stopVoorstel();
-  const km = Math.max(10, rond(rit.v * duur)), w = gemWind(rit), max = maxNu(), profiel = $('#profiel').value;
-  const sleutel = JSON.stringify([km, startpunt.map(x => +x.toFixed(4)), profiel, max, w.kmu < 6 ? -1 : Math.round(w.uit / 45) % 8]);
+  const km = Math.max(10, rond(rit.v * duur)), w = gemWind(rit), max = maxNu(km), profiel = $('#profiel').value;
+  const klim = ['Blokken', 'Lang'].includes(training(gekozenDag).kort);   // rustige ritten blijven vlak
+  const sleutel = JSON.stringify([klim ? 'klim' : 'vlak', km, startpunt.map(x => +x.toFixed(4)), profiel, max, w.kmu < 6 ? -1 : Math.round(w.uit / 45) % 8]);
   if (sleutel !== voorstel.sleutel) {
     stopVoorstel();
     const oud = bewaardeVoorstellen().find(v => v.sleutel === sleutel);
     voorstel = { sleutel, routes: oud ? oud.routes.map(pakUit) : [], bezig: !oud, melding: '' };
     // Even wachten: wie snel door de dagen tikt, start zo geen zoekopdrachten voor niets.
-    if (!oud) { const nr = voorstelNr; voorstelTimer = setTimeout(() => zoekVoorstel(nr, voorstel, { van: startpunt, km, max, windUit: w.uit, variant: 0, profiel }), 1500); }
+    if (!oud) { const nr = voorstelNr; voorstelTimer = setTimeout(() => zoekVoorstel(nr, voorstel, { van: startpunt, km, max, windUit: w.uit, variant: 0, profiel, klim }), 1500); }
   }
   voorstel.routes.forEach((r, i) => { if (!routes.includes(r)) kleedAan(r, rit, start, km, i + 1); });
   voorstel.rit = rit; voorstel.tijd = start; voorstel.km = km;
@@ -1457,7 +1708,7 @@ async function zoekVoorstel(nr, dit, vraag) {
       dit.routes.push(kleedAan(r, dit.rit, dit.tijd, dit.km, dit.routes.length + 1)); toonVoorstel();
     });
     if (nr !== voorstelNr) return;
-    if (!uit.aantal) dit.melding = vraag.max !== null && uit.laagste < Infinity ? `Geen route gevonden onder je maximum van ${vraag.max} hoogtemeters. Zet het hoger bij "Route".` : 'De routedienst is even druk.';
+    if (!uit.aantal) dit.melding = vraag.max !== null && uit.laagste < Infinity ? `Geen route gevonden onder je grens van ${vraag.max} hoogtemeters. Zet "Klimmen" bij "Route" hoger.` : 'De routedienst is even druk.';
     else if (uit.aantal < 3) dit.melding = `Er ${uit.aantal === 1 ? 'is maar 1 route' : `zijn maar ${uit.aantal} routes`} gevonden.`;
     if (uit.aantal === 3) store.set('fiets.voorstellen', [{ sleutel: dit.sleutel, t: Date.now(), routes: dit.routes.map(({ lijn, stijging, dubbel, druk, dek, water }) => ({ lijn, stijging, dubbel, druk, dek, water })) },
       ...bewaardeVoorstellen().filter(v => v.sleutel !== dit.sleutel)].slice(0, 8));
@@ -1471,7 +1722,7 @@ function toonVoorstel() {
   const v = voorstel, focus = [...$('#voorstellen').querySelectorAll('.keuze')].indexOf(document.activeElement);
   $('#voorstellen').replaceChildren(
     el('h2', {}, 'Routes voor deze rit'),
-    (v.bezig || v.melding) && el('p', { class: 'status', role: 'status' }, v.bezig ? (v.routes.length ? `Nog ${3 - v.routes.length} aan het zoeken.` : 'Ik zoek 3 rustige routes. Dit kan tot een minuut duren.') : v.melding),
+    (v.bezig || v.melding) && el('p', { class: 'status', role: 'status' }, v.bezig ? (v.routes.length ? `Nog ${3 - v.routes.length} aan het zoeken.` : 'Ik zoek 3 routes. Dit kan tot een minuut duren.') : v.melding),
     el('div', { class: 'keuzes' }, v.routes.map((r, i) => keuzeKnop(r, i, { onclick: () => {
       if (zoekt) return toast('Ik zoek nog routes in het tabblad Route. Wacht even tot dat klaar is.');
       routes = v.routes; variant = 0; route = r; kmZelf = false; toonKeuzes(); toonRoute(); toonDeel('route'); tekenRoutes(true);
@@ -1483,34 +1734,34 @@ function toonVoorstel() {
 }
 function keuzeKnop(r, i, extra) {
   const L = r.cum.at(-1), water = Object.values(r.water).reduce((a, b) => a + b, 0);
-  const heen = windTekst(tegenwind(r, 0, L / 2, r.wind.kmu, r.wind.uit)).toLowerCase(), terug = windTekst(tegenwind(r, L / 2, L + 1, r.wind.kmu, r.wind.uit)).toLowerCase();
   return el('button', { type: 'button', class: 'keuze', ...extra },
-    el('b', {}, `${i + 1}. ${r.titel}`), el('span', { class: 'maat' }, `${komma(L)} km, ${rond(r.stijging)} m klimmen`),
-    el('span', { class: 'wind' }, `${rond(100 * (1 - r.druk / L))}% rustig${water >= 1 ? `, ${rond(water)} km langs het water` : ''}`),
-    el('span', { class: 'wind' }, heen === 'zijwind' && terug === heen ? 'Vooral zijwind' : `Eerst ${heen}, dan ${terug}`));
+    el('b', {}, r.titel), el('span', { class: 'maat' }, `${rond(L)} km, ${rond(r.stijging)} m klimmen`), profiel(r),
+    el('span', { class: 'sub' }, `${rond(100 * (1 - r.druk / L))}% rustige wegen${water >= 1 ? `, ${rond(water)} km langs het water` : ''}`));
 }
 
 async function maakRoutes() {
   if (zoekt) return;
   const rit = huidigeRit();
   if (!rit) return;
-  const km = +$('#km').value, max = maxNu();
+  const km = +$('#km').value, max = maxNu(km);
   stopVoorstel();
-  const w = gemWind(rit), profiel = $('#profiel').value, van = startpunt, voorRit = start;
+  const w = gemWind(rit), profiel = $('#profiel').value, van = startpunt, voorRit = start, moet = klimmenDichtbij() ? [...gekozenKlimmen] : [];
   zoekt = true; $('#maak').disabled = true; $('#andere').setAttribute('aria-disabled', 'true');
   wisRoute(true);
   let regels = [];
   try {
-    const uit = await zoekDrie({ van, km, max, windUit: w.uit, variant, profiel }, (_, klaar) => {
+    const uit = await zoekDrie({ van, km, max, windUit: w.uit, variant, profiel, klim: true, moet }, (_, klaar) => {
       if (van !== startpunt) throw new Error('Startpunt verplaatst');   // stop met zoeken, hieronder begint het opnieuw
-      meld([klaar ? `Route ${klaar} is klaar. Ik zoek verder naar route ${klaar + 1} van 3.` : 'Ik zoek 3 verschillende routes. Dit kan tot een minuut duren.']);
+      $('#routemelding').replaceChildren(el('p', { class: 'bezig' }, klaar ? `Route ${klaar} is klaar. Ik zoek verder naar route ${klaar + 1} van 3.` : 'Ik zoek 3 verschillende routes. Dit kan tot een minuut duren.'));
     }, r => {
       if (van !== startpunt) return;
       routes.push(kleedAan(r, rit, voorRit, km, routes.length + 1));
       route ??= r;
       toonKeuzes(); toonRoute(); tekenRoutes(true);
     });
-    if (!uit.aantal && max !== null) regels.push(`Ik vond geen lus van ${km} km onder ${max} hoogtemeters. De vlakste heeft er ${rond(uit.laagste)}. Schuif het maximum hoger of kies een kortere afstand.`);
+    const gemist = moet.filter(i => !routes.some(r => r.klimmen.some(k => k.nr === i)));
+    if (uit.aantal && gemist.length) regels.push(`${hoofdletter(opsomming(gemist.map(i => KLIMMEN[i].zin)))} ${gemist.length > 1 ? 'pasten' : 'paste'} niet in de lus. Kies een andere afstand of minder klimmen.`);
+    if (!uit.aantal && max !== null) regels.push(`Ik vond geen lus van ${km} km onder ${max} hoogtemeters. De vlakste heeft er ${rond(uit.laagste)}. Zet "Klimmen" hoger of kies een andere afstand.`);
     else if (uit.aantal < 3 && !uit.onderbroken) regels.push(`Ik vond maar ${uit.aantal} ${uit.aantal === 1 ? 'route die past' : 'routes die passen'}${max !== null ? ` onder ${max} hoogtemeters` : ''}.`);
     if (uit.onderbroken && uit.aantal < 3) regels.push('De gratis routedienst is even druk, dus ik kon niet alles proberen. Wacht een minuut en probeer opnieuw.');
   } catch (e) {
@@ -1540,6 +1791,10 @@ function tekenRoutes(zoom) {
   L.polyline(p, { color: '#fff', weight: 9, opacity: .9 }).addTo(lagen);
   L.polyline(p.slice(m), { color: TERUG, weight: 5 }).addTo(lagen);
   L.polyline(p.slice(0, m + 1), { color: HEEN, weight: 5 }).addTo(lagen);
+  for (const k of route.klimmen) {
+    const { naam, steil, punten: [[lon, lat]] } = KLIMMEN[k.nr];
+    L.marker([lat, lon], { icon: L.divIcon({ className: 'klimbord', iconSize: [34, 31], iconAnchor: [17, 31], html: BORD }), title: `${naam}, ${steil}%`, alt: naam, keyboard: false }).addTo(lagen);
+  }
   if (!zoom) return;
   kaart.invalidateSize({ animate: false });
   kaart.fitBounds(L.latLngBounds(routes.flatMap(ll)), { padding: [24, 24], animate: false });
@@ -1557,16 +1812,16 @@ function toonRoute() {
   if (route.dubbel >= 1) tips.push(`Ongeveer ${komma(route.dubbel)} km rijd je twee keer.`);
   if (dek.onverhard >= 1) tips.push(`Er zit ${komma(dek.onverhard)} km onverharde weg in.`);
   $('#routeuit').replaceChildren(
-    el('p', { class: 'sleutel', style: 'margin-top:14px' }, el('span', { style: `--kleur:${HEEN}` }, 'Eerste helft'), el('span', { style: `--kleur:${TERUG}` }, 'Tweede helft'),
+    el('p', { class: 'sleutel' }, el('span', { style: `--kleur:${HEEN}` }, 'Eerste helft'), el('span', { style: `--kleur:${TERUG}` }, 'Tweede helft'),
       routes.length > 1 && el('span', { style: '--kleur:#5a6872' }, 'Andere routes')),
-    el('div', { class: 'knoppen' },
-      el('button', { type: 'button', class: 'btn primary', onclick: downloadGpx }, `Download GPX van route ${routes.indexOf(route) + 1}`)),
-    el('dl', { class: 'facts' }, feit('Afstand', `${komma(km)} km`), feit(`Tijd bij ${route.v} km/u`, `${Math.floor(min / 60)}u${String(min % 60).padStart(2, '0')}`),
-      feit('Klimmen', `${rond(route.stijging)} m`), feit('Wind eerste helft', windTekst(tegenwind(route, 0, km / 2, w.kmu, w.uit))),
-      feit('Wind tweede helft', windTekst(tegenwind(route, km / 2, km + 1, w.kmu, w.uit))),
-      feit('Rustige wegen', `${rond(100 * (1 - route.druk / km))}%`), feit('Langs het water', `${komma(water)} km`),
-      feit('Kasseien', `${komma(dek.kassei)} km`), feit('Onverhard', `${komma(dek.onverhard)} km`)),
-    ...(tips.length ? [el('ul', { class: 'notes', style: 'margin:0 0 16px' }, tips.map(t => el('li', {}, t)))] : []));
+    el('div', { class: 'routekop' }, el('h2', {}, route.titel), el('button', { type: 'button', class: 'btn primary', onclick: downloadGpx }, 'Download GPX')),
+    el('dl', { class: 'facts' }, feit('Afstand', `${komma(km)} km`), feit('Tijd', `${Math.floor(min / 60)}u${String(min % 60).padStart(2, '0')}`), feit('Klimmen', `${rond(route.stijging)} m`),
+      feit('Rustige wegen', `${rond(100 * (1 - route.druk / km))}%`)),
+    ...(route.klimmen.length ? [el('ul', { class: 'onderweg' }, route.klimmen.map(k => el('li', {}, maakBord(KLIMMEN[k.nr].steil), el('span', {}, el('b', {}, KLIMMEN[k.nr].naam), ` na ${komma(k.km)} km`))))] : []),
+    ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []),
+    el('details', {}, el('summary', {}, 'Wind en wegdek'),
+      el('p', {}, `Wind in de eerste helft: ${windTekst(tegenwind(route, 0, km / 2, w.kmu, w.uit)).toLowerCase()}. In de tweede helft: ${windTekst(tegenwind(route, km / 2, km + 1, w.kmu, w.uit)).toLowerCase()}.`),
+      el('p', {}, `Langs het water: ${komma(water)} km. Kasseien: ${komma(dek.kassei)} km. Onverhard: ${komma(dek.onverhard)} km. De tijd is berekend met ${route.v} km/u.`)));
 }
 function downloadGpx() {
   const url = URL.createObjectURL(new Blob([maakGpx(route, route.naam)], { type: 'application/gpx+xml' }));
@@ -1577,8 +1832,10 @@ function downloadGpx() {
 $('#routeform').addEventListener('submit', e => { e.preventDefault(); variant = 0; maakRoutes(); });
 $('#andere').addEventListener('click', () => { if (zoekt) return; variant++; maakRoutes(); });
 $('#km').addEventListener('input', () => { kmZelf = true; toonSliders(); });
-{ const m = store.get('fiets.maxhm'); $('#maxhm').value = Number.isFinite(m) ? m : GEEN_MAX; }
-$('#maxhm').addEventListener('input', () => { toonSliders(); store.set('fiets.maxhm', +$('#maxhm').value); });
+{ const m = store.get('fiets.perkm'); $('#perkm').value = Number.isFinite(m) ? m : VRIJ; }
+$('#perkm').addEventListener('input', () => { toonSliders(); store.set('fiets.perkm', +$('#perkm').value); });
+document.querySelectorAll('.wissel button').forEach(b => b.addEventListener('click', () => { eenheid = b.dataset.eenheid; store.set('fiets.eenheid', eenheid); toonSliders(); }));
+$('#balken').addEventListener('click', e => { const k = e.target.closest('[data-km]'); if (k) { $('#km').value = k.dataset.km; kmZelf = true; toonSliders(); } });
 $('#profiel').addEventListener('change', e => store.set('fiets.wegen', e.target.value));
 $('#thuis').addEventListener('click', () => zetStart(THUIS));
 $('#hier').addEventListener('click', () => {
