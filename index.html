@@ -3,259 +3,332 @@
 <head>
 <meta charset="utf-8">
 <!-- Alleen dit script (via zijn hash) en Leaflet mogen draaien. Script aangepast? Dan moet de sha256-hash hieronder ook nieuw. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vBPxrgSvZdZ1zKzsZo3QZZKWz2ypCNJuLr168CTLhz4=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bqsNMeBg72toclPjtfMtn07XJ95Cd2tLYzTsDfkol+Y=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b4a99">
+<meta name="theme-color" content="#0e4d35">
 <meta name="apple-mobile-web-app-title" content="Fietsplanner">
 <title>Fietsplanner</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b4a99'/><g fill='none' stroke='white' stroke-width='2'><circle cx='9' cy='20' r='5'/><circle cx='23' cy='20' r='5'/><path d='M9 20l5-9h6l3 9M14 11l3 9h-8'/></g></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b7544'/><g fill='none' stroke='white' stroke-width='2'><circle cx='9' cy='20' r='5'/><circle cx='23' cy='20' r='5'/><path d='M9 20l5-9h6l3 9M14 11l3 9h-8'/></g></svg>">
 <style>
-/* Vormtaal: Belgische verkeersborden. Blauw bord = rijden, rood omrand bord = niet rijden. */
+/* Vormtaal: het groen van de Vlaamse knooppuntborden. Bovenaan elke rit een landschap: lucht = weer en licht op je vertrekuur, heuvels = hoogteprofiel van je route. */
 :root {
-  --bg: #eff2f4; --surface: #ffffff; --ink: #11212c; --muted: #51626e; --line: #cfd8de;
-  --blue: #0b4a99; --blue-ink: #0b4a99; --blue-soft: #dfeaf8; --red: #bd1620; --red-ink: #a8121b;
-  --yellow: #ffd52e; --yellow-soft: #fff4c4; --yellow-ink: #453700; --night: #e2e7eb;
-  --sign: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", system-ui, sans-serif;
-  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #e9f0ec; --vlak: #ffffff; --ink: #12261d; --muted: #4c6156; --lijn: #cad7cf; --zacht: #d8ebe0; --nacht: #eef2f0;
+  --groen: #0b7544; --groen-ink: #0a6a3e; --grond: #0e4d35; --rood: #bd1620; --rood-ink: #a8121b; --geel: #ffd52e; --tip: #fff3c2; --tip-ink: #453700;
+  --rustig: #2f9d68; --zwaar: #d9641e; --lang: #0f6f8f; --loop: #7a56b3;
+  --bord: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", system-ui, sans-serif;
+  --tekst: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e161c; --surface: #18232b; --ink: #e8eef2; --muted: #a3b2bd; --line: #33434f;
-    --blue: #1557ab; --blue-ink: #93bff7; --blue-soft: #1a3352; --red: #d8323c; --red-ink: #ff9c9f;
-    --yellow-soft: #3a3210; --yellow-ink: #ffe88a; --night: #121b21;
+    --bg: #13211c; --vlak: #1d3028; --ink: #ecf4ef; --muted: #a6bbb0; --lijn: #33493f; --zacht: #28443a; --nacht: #182822;
+    --groen: #17804f; --groen-ink: #86dcae; --grond: #0f573b; --rood: #c92a34; --rood-ink: #ffa3a5; --tip: #3d3614; --tip-ink: #ffe88a;
+    --rustig: #4fbf88; --zwaar: #ef8a4a; --lang: #56b6d4; --loop: #b294e6;
   }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--body); }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--tekst); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
-h1, h2, h3 { font-family: var(--sign); line-height: 1.15; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--bord); line-height: 1.15; text-wrap: balance; }
+h2 { font-size: 1.45rem; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
-:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+:focus-visible { outline: 3px solid var(--geel); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
 
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 18px 0 0; }
+/* Kop en tabbladen: bovenaan op een groot scherm, onderaan op een gsm */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 16px 0; }
 header h1 { font-size: 1.35rem; }
-header p { color: var(--muted); font-size: .88rem; }
-/* Gekozen tabblad, dag of eenheid: blauwe streep. Gekozen uur of klim: blauw vlak. */
-nav { display: flex; gap: 24px; width: 100%; border-bottom: 1px solid var(--line); margin: 6px 0 18px; }
-nav button { border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; min-height: 48px; padding: 0 2px; font-weight: 600; color: var(--muted); }
+header p { color: var(--muted); font-size: .88rem; margin-left: auto; }
+nav { display: flex; gap: 4px; }
+nav button { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 22px; background: none; min-height: 44px; padding: 0 16px 0 12px; font-weight: 600; color: var(--muted); }
+nav svg { width: 24px; height: 24px; flex: none; }
 nav button:hover { color: var(--ink); }
-nav button[aria-current=page] { color: var(--ink); border-bottom-color: var(--blue-ink); }
+nav button[aria-current=page] { background: var(--groen); color: #fff; }
+@media (max-width: 760px) {
+  .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  header { padding: 14px 0 4px; display: block; }
+  .waar { justify-content: space-between; }
+  nav { position: fixed; z-index: 20; inset: auto 0 0; justify-content: center; gap: 0; background: var(--vlak); border-top: 1px solid var(--lijn); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { flex: 1; max-width: 132px; flex-direction: column; justify-content: center; gap: 1px; min-height: 54px; padding: 4px; border-radius: 14px; font-size: .82rem; line-height: 1.2; }
+  nav button[aria-current=page] { background: var(--zacht); color: var(--groen-ink); }
+}
 
-.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; min-height: 44px; padding: 8px 16px; font-weight: 600; }
+.btn { border: 1px solid var(--lijn); background: var(--vlak); border-radius: 22px; min-height: 44px; padding: 8px 20px; font-weight: 600; }
 .btn:hover { border-color: var(--ink); }
-.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-
-/* Keuze van dag, uur en duur */
-.days, .hours { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-@media (pointer: coarse) { .days, .hours { scrollbar-width: none; } }
-.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(104px, 1fr); gap: 4px; overflow-x: auto; }
-.day { border: 0; border-bottom: 3px solid transparent; background: none; padding: 6px 8px 8px; min-height: 52px; text-align: left; line-height: 1.3; color: var(--muted); }
-.day b { display: block; }
-.day span { display: block; font-size: .88rem; }
-.day:hover, .day[aria-pressed=true] { color: var(--ink); }
-.day[aria-pressed=true] { border-bottom-color: var(--blue-ink); }
-
-.hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 62px; overflow-x: auto; background: var(--surface); border-radius: 12px; margin-top: 12px; }
-.hour { border: 0; background: none; padding: 12px 2px 10px; display: grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.hour.night { background: var(--night); }
-.hour:hover { background: var(--blue-soft); }
-.hour .t { font-size: .85rem; color: var(--muted); }
-.hour svg { width: 24px; height: 24px; }
-.hour .deg { font: 600 1.15rem var(--sign); }
-.hour .w { font-size: .78rem; color: var(--muted); }
-.hour .r { font-size: .78rem; min-height: 1.2em; color: var(--blue-ink); font-weight: 600; }
-.hour .bad { font-size: .72rem; font-weight: 700; color: var(--red-ink); min-height: 1.2em; }
-.hour.in { background: var(--blue); color: #fff; }
-.hour.in.stop { background: var(--red); }
-.hour.in span { color: #fff !important; }
-.hour:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--blue-ink); }
-.hour.in:focus-visible { outline-color: var(--yellow); }
-
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin: 8px 0 20px; }
-.legend { color: var(--muted); font-size: .85rem; }
-.dur { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-select, input, textarea { background: var(--surface); border: 1px solid var(--muted); border-radius: 8px; min-height: 44px; padding: 8px 12px; width: 100%; }
-.dur select { width: auto; }
-
-/* Het bord */
-.sign { background: var(--blue); color: #fff; border-radius: 16px; padding: 7px; }
-.sign > div { border: 3px solid #fff; border-radius: 11px; padding: clamp(18px, 4vw, 30px); }
-.sign h2 { font-size: clamp(2rem, 8vw, 3.25rem); }
-.sign .when { margin-top: 4px; font-size: 1.05rem; }
-.sign .why { margin-top: 14px; max-width: 60ch; }
-.sign.no { background: var(--red); }
-.sign.no > div { background: #fff; color: #11212c; border-color: #fff; }
-.sign.no h2 { color: #a8121b; }
-.sign .btn { margin-top: 16px; background: #fff; color: #11212c; border-color: #51626e; }
-.sign .knoppen { margin-top: 16px; }
-.sign .knoppen .btn { margin-top: 0; }
-.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 20px; margin: 20px 0 0; }
-.facts dt { font-size: .85rem; }
-.facts dd { margin: 0; font: 600 1.5rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
-
-.notes { display: grid; gap: 8px; margin-top: 14px; }
-.notes li { background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 8px; padding: 10px 14px; }
-
-/* Kleren van kop tot teen */
-.outfit h2, #kast h2 { font-size: 1.5rem; }
-.zone { display: grid; grid-template-columns: 104px 1fr; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.zone:first-of-type { margin-top: 10px; }
-.zone h3 { font: 400 .95rem/1.6 var(--body); color: var(--muted); }
-.zone ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.zone .name { font-weight: 650; }
-.zone .sub, .zone .swap { color: var(--muted); font-size: .92rem; }
-/* Kleren en routes: naast elkaar als er plaats is */
-.dagdeel { display: grid; gap: 36px 48px; margin-top: 32px; }
-@media (min-width: 860px) { .dagdeel { grid-template-columns: 1fr 1fr; align-items: start; } }
-details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
-summary { cursor: pointer; font-weight: 600; min-height: 44px; display: list-item; padding: 8px 0; }
-details p { color: var(--muted); max-width: 68ch; margin-bottom: 10px; }
-
-/* Kledingkast */
-.kasthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
-#kast h3 { font-size: 1.1rem; margin: 28px 0 4px; }
-.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-.kaal { border: 0; background: none; min-height: 44px; padding: 0 4px; font-weight: 600; color: var(--blue-ink); }
+.btn.primary { background: var(--groen); border-color: var(--groen); color: #fff; }
+.btn[aria-disabled=true] { opacity: .55; cursor: default; }
+.btn:disabled { opacity: .55; cursor: progress; }
+.kaal { border: 0; background: none; min-height: 44px; padding: 0 4px; font-weight: 600; color: var(--groen-ink); }
 .kaal:hover { text-decoration: underline; }
-.item .name { font-weight: 650; overflow-wrap: anywhere; }
-.item .sub { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+select, input, textarea { background: var(--vlak); border: 1px solid var(--muted); border-radius: 10px; min-height: 44px; padding: 8px 12px; width: 100%; }
+.paneel { background: var(--vlak); border-radius: 18px; padding: 18px; }
 
-dialog { border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); width: min(480px, calc(100vw - 24px)); padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; }
-dialog::backdrop { background: rgb(5 12 18 / .6); }
-dialog h2 { font-size: 1.4rem; margin-bottom: 14px; }
-dialog form { display: grid; gap: 14px; }
-dialog label { display: grid; gap: 4px; font-weight: 600; }
-dialog small { font-weight: 400; color: var(--muted); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.formacts { display: flex; justify-content: flex-end; gap: 8px; }
-.formacts .kaal { color: var(--red-ink); margin-right: auto; }
-#formerr { color: var(--red-ink); font-weight: 600; }
+/* Dagen: een hele week in een blik */
+.days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 14px; }
+.day { display: grid; justify-items: center; align-content: start; gap: 1px; border: 0; border-radius: 14px; background: none; padding: 8px 2px 9px; line-height: 1.25; color: var(--muted); min-width: 0; }
+.day .dn { font-size: .85rem; }
+.day .dn .lang { display: none; }
+.day .dag { font: 600 1.35rem/1.1 var(--bord); color: var(--ink); font-variant-numeric: tabular-nums; }
+.day svg { width: 24px; height: 24px; margin-top: 2px; }
+.day .tx { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.day .tr { font: 600 .78rem/1.3 var(--bord); color: var(--ink); }
+.day .tr::before, .soort::before { content: ''; display: block; width: 18px; height: 4px; border-radius: 2px; margin: 3px auto; background: var(--kl, transparent); }
+.day:hover { background: var(--zacht); }
+.day[aria-pressed=true] { background: var(--vlak); box-shadow: inset 0 0 0 2px var(--groen-ink); }
+.k-rustig { --kl: var(--rustig); } .k-zwaar { --kl: var(--zwaar); } .k-lang { --kl: var(--lang); } .k-loop { --kl: var(--loop); } .k-klaar { --kl: var(--groen-ink); }
+@media (min-width: 600px) { .day .dn .lang { display: inline; } .day .dn .kort { display: none; } .day .tr { font-size: .88rem; } }
 
-#toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); }
-#toast button { background: none; border: 1px solid currentColor; border-radius: 7px; min-height: 40px; padding: 0 12px; font-weight: 600; }
-.message { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 14px; justify-items: start; }
+/* Het landschap */
+.tafereel { border-radius: 22px; overflow: hidden; background: var(--g, var(--grond)); color: #fff; --g: var(--grond); }
+.tafereel.nee { --g: #8f1820; }
+.lucht { position: relative; height: clamp(116px, 24vw, 190px); overflow: hidden; background: linear-gradient(var(--l1), var(--l2)); }
+.lucht-zon { --l1: #6db9e6; --l2: #d3edf6; --berg: #5f9f86; }
+.lucht-wolken { --l1: #8fa9b6; --l2: #d2dfe2; --berg: #5c8878; }
+.lucht-regen { --l1: #5b727e; --l2: #a3b5ba; --berg: #42695d; }
+.lucht-sneeuw { --l1: #a7b8c4; --l2: #eef3f5; --berg: #b9cbcc; }
+.lucht-schemer { --l1: #434c80; --l2: #f3ab72; --berg: #4a4f6b; }
+.lucht-nacht { --l1: #0b1730; --l2: #30466b; --berg: #1d3350; }
+.schijf { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 0 12px rgb(255 226 122 / .28); animation: rijs .7s ease-out; }
+.lucht-schemer .schijf { background: #ffcf8a; }
+.lucht-wolken .schijf, .lucht-regen .schijf, .lucht-sneeuw .schijf { background: #fff; opacity: .55; box-shadow: none; }
+.lucht-nacht .schijf { background: #f2f4ff; box-shadow: none; width: 30px; height: 30px; margin: -15px; }
+@keyframes rijs { from { transform: translateY(90px); } }
+@media (prefers-reduced-motion: reduce) { .schijf { animation: none; } }
+.lucht svg { position: absolute; left: -1px; bottom: -1px; width: calc(100% + 2px); display: block; }
+.lucht .wolk { inset: 0; height: 100%; fill: #fff; opacity: .78; }
+.lucht-nacht .wolk { fill: #8496b8; opacity: .45; }
+.lucht-regen .wolk { fill: #dfe7ea; opacity: .6; }
+.lucht .wolk path { fill: none; stroke: #eaf3f7; stroke-width: 2; stroke-linecap: round; }
+.lucht .heuvels { height: 74%; }
+.heuvels .ver { fill: var(--berg); }
+.heuvels .voor { fill: var(--g); }
+.grond { position: relative; margin-top: -2px; background: var(--g); padding: 8px clamp(18px, 4vw, 34px) clamp(20px, 4vw, 30px); }
+.grond h2 { font-size: clamp(1.9rem, 7vw, 3rem); }
+.grond .when { margin-top: 6px; font-size: 1.05rem; }
+.grond .why { margin-top: 12px; max-width: 60ch; }
+.grond .knoppen { margin-top: 18px; }
+.grond > .btn { margin-top: 18px; }
+.grond .btn { background: #fff; color: #12261d; border-color: #fff; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 20px; margin: 18px 0 0; }
+.facts dt { font-size: .85rem; }
+.facts dd { margin: 0; font: 600 1.5rem/1.2 var(--bord); font-variant-numeric: tabular-nums; }
+.message { background: var(--vlak); border-radius: 18px; padding: 24px; display: grid; gap: 14px; justify-items: start; }
+.notes { display: grid; gap: 8px; margin-top: 14px; }
+.notes li { background: var(--tip); color: var(--tip-ink); border-radius: 12px; padding: 10px 16px; }
 
-/* Route */
-#route h2 { font-size: 1.5rem; }
+/* Uren */
+.uurkaart { margin-top: 14px; padding: 14px 0 12px; overflow: hidden; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px 10px; }
+.controls h2 { font-size: 1.2rem; }
+.dur { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.dur select { width: auto; border-radius: 22px; }
+.legend { color: var(--muted); font-size: .85rem; }
+.uurkaart .legend { padding: 8px 18px 0; }
+.hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 58px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: transparent transparent; padding: 0 12px; }
+.hours:hover { scrollbar-color: var(--lijn) transparent; }
+@media (pointer: coarse) { .hours { scrollbar-width: none; } }
+.hour { border: 0; background: none; padding: 10px 2px 8px; display: grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hour.night { background: var(--nacht); }
+.hour:hover { background: var(--zacht); }
+.hour .t { font-size: .85rem; color: var(--muted); }
+.hour svg { width: 25px; height: 25px; }
+.hour .deg { font: 600 1.25rem var(--bord); }
+.hour .w { display: flex; align-items: center; gap: 2px; font-size: .82rem; color: var(--muted); }
+.hour .w svg { width: 14px; height: 14px; }
+.hour .r { font-size: .8rem; min-height: 1.2em; color: var(--groen-ink); font-weight: 600; }
+.hour .bad { font-size: .74rem; font-weight: 700; color: var(--rood-ink); min-height: 1.2em; }
+.hour.in { background: var(--groen); color: #fff; }
+.hour.in.stop { background: var(--rood); }
+.hour.in span { color: #fff !important; }
+.hour.in.eerste { border-radius: 14px 0 0 14px; }
+.hour.in.laatste { border-radius: 0 14px 14px 0; }
+.hour.in.eerste.laatste { border-radius: 14px; }
+.hour:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--groen-ink); }
+.hour.in:focus-visible { outline-color: var(--geel); }
+
+.training { margin-top: 14px; background: var(--vlak); border-radius: 18px; padding: 18px; }
+.training h2 { font-size: 1.2rem; margin: 0 0 4px; }
+.training p { max-width: 68ch; }
+.training .btn { margin-top: 12px; }
+
+/* Kleren van kop tot teen, en routes ernaast */
+.dagdeel { display: grid; gap: 32px 28px; margin-top: 32px; }
+.dagdeel > * { min-width: 0; }
+@media (min-width: 860px) { .dagdeel { grid-template-columns: 1fr 1fr; align-items: start; } }
+.outfit h2, .voorstellen h2 { margin-bottom: 12px; }
+.zone { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; padding: 14px 0; border-top: 1px solid var(--lijn); }
+.outfit .paneel { padding: 4px 18px; }
+.zone:first-child { border-top: 0; }
+.pop { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--zacht); color: var(--groen-ink); }
+.pop svg { width: 26px; height: 26px; }
+.zone h3 { font: 400 .88rem/1.4 var(--tekst); color: var(--muted); }
+.zone ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.name { font-weight: 650; overflow-wrap: anywhere; }
+.sub, .swap { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.voorstellen .status { color: var(--muted); margin-bottom: 10px; }
+.voorstellen .keuzes { margin-bottom: 14px; }
+
+/* Routekaartjes: de vorm van de lus, de cijfers en het hoogteprofiel */
+.keuzes { display: grid; gap: 10px; }
+.keuzes:empty { display: none; }
+#keuzes { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 14px; }
+.keuze { display: grid; grid-template-columns: 76px 1fr; grid-template-rows: auto 1fr; gap: 0 14px; align-items: center; text-align: left; background: var(--vlak); border: 0; border-radius: 18px; padding: 14px 16px 12px; line-height: 1.35; min-width: 0; }
+.keuze:hover { background: var(--zacht); }
+.keuze[aria-pressed=true] { box-shadow: 0 0 0 3px var(--groen-ink); }
+.keuze.leeg { min-height: 138px; opacity: .55; }
+.keuze b { display: block; }
+.keuze .maat { display: block; font: 600 1.25rem/1.35 var(--bord); font-variant-numeric: tabular-nums; }
+.keuze .sub { display: block; font-size: .88rem; }
+.lus { width: 76px; height: 76px; fill: none; stroke: var(--groen-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.lus circle { fill: var(--ink); stroke: var(--vlak); stroke-width: 2; }
+.profiel { grid-column: 1 / -1; align-self: end; display: block; width: 100%; height: 34px; margin-top: 8px; }
+.profiel .hoogte { fill: var(--lijn); }
+.profiel .steil { fill: var(--rood); }
+
+/* Uitklappers */
+details { margin-top: 10px; background: var(--vlak); border-radius: 18px; padding: 0 18px; }
+summary { cursor: pointer; font-weight: 600; min-height: 54px; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; width: 9px; height: 9px; margin: 0 4px 5px 12px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
+details[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+details[open] { padding-bottom: 14px; }
+details p { color: var(--muted); max-width: 68ch; margin-bottom: 10px; }
+#uitleg { margin-top: 28px; }
+
+/* Trainingsplan */
+#weken { display: grid; gap: 32px 28px; margin: 32px 0; }
+@media (min-width: 860px) { #weken { grid-template-columns: 1fr 1fr; align-items: start; } }
+#weken .fase { color: var(--muted); margin: 2px 0 12px; }
+#weken ul { display: grid; gap: 8px; }
+.dagrij { display: grid; grid-template-columns: 52px 1fr; gap: 0 14px; background: var(--vlak); border-radius: 18px; padding: 14px 16px; }
+.dagrij h3 { display: grid; justify-items: center; align-content: start; font: 400 .85rem/1.3 var(--tekst); color: var(--muted); }
+.dagrij h3 b { font: 600 1.7rem/1.05 var(--bord); color: var(--ink); font-variant-numeric: tabular-nums; }
+.dagrij.vandaag h3 b { background: var(--groen); color: #fff; border-radius: 12px; padding: 5px 9px 3px; }
+.dagrij.rust { background: none; padding: 2px 16px; align-items: center; }
+.dagrij.rust h3 { display: flex; gap: 6px; align-items: baseline; justify-content: center; }
+.dagrij.rust h3 b { font-size: 1.05rem; color: var(--muted); }
+.dagrij.rust.vandaag h3 b { color: #fff; padding: 3px 7px 1px; border-radius: 8px; }
+.dagrij.rust > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 32px; }
+.dagrij .naam { font: 600 1.15rem/1.3 var(--bord); }
+.dagrij .naam::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--kl, var(--muted)); }
+.dagrij .moment { font-weight: 650; }
+.dagrij .sub, .dagrij.rust p { color: var(--muted); }
+.dagrij .knoppen { gap: 0 20px; }
+.dagrij .kaal { padding: 0; }
+#overzicht ul { display: grid; }
+#overzicht .dagrij { grid-template-columns: 88px 1fr; background: none; border-radius: 0; border-top: 1px solid var(--lijn); padding: 10px 0; }
+#overzicht h3 { justify-items: start; font-size: .95rem; }
+#overzicht p { margin: 0; }
+#overzicht .nu p { color: var(--ink); font-weight: 650; }
+.schema label { display: grid; gap: 4px; font-weight: 600; margin: 12px 0; max-width: 420px; }
+.schema ul { margin: 0 0 12px; }
+.schema small { font-weight: 400; color: var(--muted); }
+.cijfers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
+.cijfers label { align-content: end; }
+#training details ol { margin: 0 0 12px; padding-left: 1.3em; max-width: 68ch; }
+#training details li { margin-bottom: 6px; }
+#training .garminrit { display: grid; padding: 10px 0; margin: 0; border-top: 1px solid var(--lijn); }
+.garminrit .kalm { color: var(--groen-ink); font-weight: 600; }
+.garminrit .stevig { font-weight: 600; }
+
+/* Route: keuzes links, kaart rechts */
+#route > h2, .kasthead h2 { font-size: 1.7rem; }
 #routerit { margin-top: 4px; color: var(--muted); }
-.routeform { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; margin: 20px 0; }
+.routevlak { display: grid; gap: 24px 28px; margin: 18px 0 24px; }
+.routevlak > * { min-width: 0; }
+@media (min-width: 900px) {
+  .routevlak { grid-template-columns: 372px 1fr; align-items: start; }
+  .routevlak .routeacties { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
+}
+.routeform { display: grid; gap: 14px; }
 .routeform label { display: grid; gap: 4px; font-weight: 600; }
 .schuif > span { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.schuif output { font: 600 1.35rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
-.schuif input, .mix .kmschuif { width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--blue-ink); cursor: pointer; touch-action: pan-y; }
-.mix { grid-column: 1 / -1; min-width: 0; }
+.schuif output { font: 600 1.35rem/1.2 var(--bord); font-variant-numeric: tabular-nums; }
+.schuif input, .mix .kmschuif { width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; accent-color: var(--groen-ink); cursor: pointer; touch-action: pan-y; }
+.mix { min-width: 0; }
 .mixkop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
-.mixkop output { font: 600 1.6rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
-.wissel { display: flex; gap: 20px; }
-.wissel button { min-height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 600; }
-.wissel [aria-pressed=true] { color: var(--ink); border-bottom-color: var(--blue-ink); }
-#balken { display: flex; align-items: flex-end; height: 104px; margin-top: 14px; cursor: pointer; }
-#balken > span { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
-#balken i { position: relative; display: block; width: 100%; min-height: 3px; border-radius: 2px 2px 0 0; background: var(--line); overflow: hidden; }
-#balken i::after { content: ''; position: absolute; inset: auto 0 0; height: var(--deel); background: var(--blue-ink); opacity: .32; }
+.mixkop output { font: 600 1.6rem/1.2 var(--bord); font-variant-numeric: tabular-nums; }
+.wissel { display: flex; background: var(--bg); border-radius: 22px; padding: 3px; }
+.wissel button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: var(--muted); font-weight: 600; }
+.wissel [aria-pressed=true] { background: var(--groen); color: #fff; }
+#balken { display: flex; align-items: flex-end; height: 104px; margin-top: 16px; cursor: pointer; }
+#balken > span { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1.5px; }
+#balken i { position: relative; display: block; width: 100%; min-height: 3px; border-radius: 5px 5px 0 0; background: var(--lijn); overflow: hidden; }
+#balken i::after { content: ''; position: absolute; inset: auto 0 0; height: var(--deel); background: var(--groen-ink); opacity: .38; }
 #balken .nu i::after { opacity: 1; }
 .mix .kmschuif { width: calc(100% - 100% / 15 + 16px); margin: 0 calc(100% / 30 - 8px); }
 #as { position: relative; height: 1.4em; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
 #as span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .mixsleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
-.mixsleutel span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; background: var(--kleur); }
+.mixsleutel span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; background: var(--kleur); }
 #mixuitleg { color: var(--muted); margin-top: 2px; }
-.mix .schuif { margin-top: 20px; }
-#klimkeuze { grid-column: 1 / -1; min-width: 0; }
+.mix .schuif { margin-top: 18px; }
+.uiteinden { display: flex; justify-content: space-between; color: var(--muted); font-size: .88rem; font-weight: 400; }
+#klimkeuze { min-width: 0; }
 #klimkeuze h3 { font-size: 1.2rem; }
 #klimuitleg { color: var(--muted); margin: 2px 0 12px; }
-#klimlijst { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.klim { display: grid; justify-items: start; align-content: start; gap: 8px; border: 0; border-radius: 12px; background: var(--surface); padding: 12px; text-align: left; line-height: 1.3; min-width: 0; }
-.klim b { display: block; overflow-wrap: anywhere; }
-.klim .sub { color: var(--muted); font-size: .88rem; }
-.klim:hover { background: var(--blue-soft); }
-.klim[aria-pressed=true] { background: var(--blue); color: #fff; }
+#klimlijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.klim { display: grid; align-content: start; gap: 6px; border: 0; border-radius: 14px; background: var(--bg); padding: 10px; text-align: left; line-height: 1.3; min-width: 0; }
+.klim b { display: block; font-size: .9rem; overflow-wrap: anywhere; }
+.klim .sub { font-size: .84rem; }
+.klim:hover { background: var(--zacht); }
+.klim[aria-pressed=true] { background: var(--groen); color: #fff; }
 .klim[aria-pressed=true] .sub { color: #fff; }
-.bord { display: flex; align-items: center; gap: 8px; font: 600 1.5rem/1 var(--sign); font-variant-numeric: tabular-nums; }
-.bord svg { width: 42px; height: auto; }
-.klimbord svg { display: block; width: 100%; height: auto; }
+.bord { display: flex; align-items: center; gap: 8px; font: 600 1.15rem/1 var(--bord); font-variant-numeric: tabular-nums; }
+.bord svg { width: 32px; height: auto; }
 .klimbord { background: none; border: 0; }
-.uiteinden { display: flex; justify-content: space-between; color: var(--muted); font-size: .88rem; font-weight: 400; }
-.routeacties { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
-.routeacties select { width: auto; }
-.keuzes { display: grid; gap: 8px; }
-#keuzes { grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
-.keuzes:empty { display: none; }
+.klimbord svg { display: block; width: 100%; height: auto; }
+.routeacties { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 10px; }
+.routeacties label { flex: 1 1 100%; }
+.routeacties .primary { flex: 1; }
 .bezig { color: var(--muted); margin-bottom: 12px; }
-.keuze { display: flex; flex-direction: column; text-align: left; background: var(--surface); border: 0; border-radius: 12px; padding: 12px 14px; line-height: 1.35; min-width: 0; }
-.keuze:hover { background: var(--blue-soft); }
-.keuze[aria-pressed=true] { box-shadow: 0 0 0 3px var(--blue-ink); }
-.keuze.leeg { min-height: 132px; opacity: .5; }
-.keuze .maat { font: 600 1.15rem/1.4 var(--sign); font-variant-numeric: tabular-nums; }
-.keuze .sub { color: var(--muted); font-size: .88rem; }
-.profiel { display: block; width: 100%; height: 38px; margin: auto 0 6px; padding-top: 4px; }
-.profiel .grond { fill: var(--line); }
-.profiel .steil { fill: var(--red); }
-.training { margin: 20px 0 0; max-width: 64ch; }
-.training h2 { font-size: 1.25rem; margin: 0 0 2px; }
-.training .btn { margin-top: 10px; }
-.voorstellen h2, #kleding h2 { font-size: 1.35rem; }
-.voorstellen .status { color: var(--muted); }
-.voorstellen .keuzes { margin: 12px 0; }
-.schema { margin-top: 22px; }
-.schema label { display: grid; gap: 4px; font-weight: 600; margin: 14px 0; max-width: 420px; }
-.schema ul { margin: 0 0 12px; padding: 0; list-style: none; }
-.schema small { font-weight: 400; color: var(--muted); }
-/* Trainingsplan */
-#training > h2, #weken h2 { font-size: 1.5rem; }
-#weken section { margin-top: 32px; }
-#weken .fase { color: var(--muted); }
-.dagrij { display: grid; grid-template-columns: 104px 1fr; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.dagrij:first-child { margin-top: 10px; }
-.dagrij h3 { font: 400 .95rem/1.6 var(--body); color: var(--muted); }
-.dagrij .naam { font-weight: 650; }
-.dagrij .moment { font-weight: 600; color: var(--blue-ink); }
-.dagrij .sub, .dagrij.rust p { color: var(--muted); }
-.dagrij .knoppen { gap: 0 20px; }
-.dagrij .kaal { padding: 0; }
-.cijfers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
-.cijfers label { align-content: end; }
-#overzicht .nu p { color: var(--ink); font-weight: 650; }
-#training details ol { margin: 0 0 12px; padding-left: 1.3em; max-width: 68ch; }
-#training details li { margin-bottom: 6px; }
-#training .garminrit { display: grid; padding: 8px 0; margin: 0; border-top: 1px solid var(--line); }
-.garminrit .kalm { color: var(--blue-ink); font-weight: 600; }
-.garminrit .stevig { font-weight: 600; }
-.day:focus-visible { outline-offset: -3px; }
-#kaart .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
-.sleutel span::before { outline: 1px solid #fff; }
-.btn[aria-disabled=true] { opacity: .55; cursor: default; }
-#kaart { height: clamp(320px, 56vh, 520px); border-radius: 12px; isolation: isolate; background: var(--night); }
+#kaart { height: clamp(320px, 58vh, 560px); border-radius: 18px; isolation: isolate; background: var(--nacht); }
 #kaart .leaflet-control-attribution { font-size: .7rem; }
+#kaart .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 .onderkaart { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 10px; }
 .sleutel { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; color: var(--muted); margin-top: 14px; }
+.sleutel span::before { content: ""; display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: middle; background: var(--kleur); outline: 1px solid #fff; }
 .routekop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin-top: 16px; }
 .onderweg { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 16px; }
 .onderweg li { display: flex; align-items: center; gap: 10px; }
-.onderweg .bord { font-size: 1.15rem; }
-.onderweg .bord svg { width: 32px; }
-.sleutel span::before { content: ""; display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: middle; background: var(--kleur); }
 #routeuit .facts { margin: 16px 0 20px; }
 #routeuit .facts dt { color: var(--muted); }
-.knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
-.btn:disabled { opacity: .55; cursor: progress; }
 
+/* Kledingkast */
+.kasthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
+#kast h3 { font-size: 1.15rem; margin: 26px 0 10px; }
+#items ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 8px; }
+.item { display: grid; grid-template-columns: 44px 1fr auto; gap: 4px 12px; align-items: center; background: var(--vlak); border-radius: 18px; padding: 12px 14px; }
+
+dialog { border: 0; border-radius: 22px; background: var(--vlak); color: var(--ink); width: min(480px, calc(100vw - 24px)); padding: 22px; max-height: calc(100dvh - 24px); overflow: auto; }
+.waar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-left: auto; }
+.waar p { margin: 0; }
+#plaatsuit { display: grid; gap: 6px; }
+#plaatsuit button { text-align: left; border-radius: 12px; }
+#plaatsuit small { display: block; }
+dialog::backdrop { background: rgb(6 18 13 / .62); }
+dialog h2 { margin-bottom: 14px; }
+dialog form { display: grid; gap: 14px; }
+dialog label { display: grid; gap: 4px; font-weight: 600; }
+dialog small { font-weight: 400; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.formacts { display: flex; justify-content: flex-end; gap: 8px; }
+.formacts .kaal { color: var(--rood-ink); margin-right: auto; }
+#formerr { color: var(--rood-ink); font-weight: 600; }
+#toast { position: fixed; z-index: 30; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 22px; padding: 8px 8px 8px 20px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); }
+#toast button { background: none; border: 1px solid currentColor; border-radius: 18px; min-height: 40px; padding: 0 14px; font-weight: 600; }
+
+@media (max-width: 760px) { #toast { bottom: calc(82px + env(safe-area-inset-bottom)); } }
 @media (max-width: 640px) {
-  nav button { flex: 1; }
-  nav { gap: 8px; }
   .facts { grid-template-columns: 1fr 1fr; }
-  .zone { grid-template-columns: 92px 1fr; }
-  .routeform, #keuzes, .cijfers { grid-template-columns: 1fr; }
-  .dagrij { grid-template-columns: 92px 1fr; }
-  #klimlijst { grid-template-columns: 1fr 1fr; }
+  .cijfers { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -263,7 +336,7 @@ dialog small { font-weight: 400; color: var(--muted); }
 <div class="wrap">
   <header>
     <h1>Fietsplanner</h1>
-    <p id="status" role="status">Betekom. Weer wordt opgehaald.</p>
+    <div class="waar"><p id="status" role="status">Weer wordt opgehaald.</p><button type="button" class="kaal" id="plaats" aria-label="Vertrekplaats wijzigen">Wijzig</button></div>
     <nav aria-label="Onderdelen">
       <button type="button" data-view="rit" aria-current="page">Rit</button>
       <button type="button" data-view="training">Training</button>
@@ -277,9 +350,10 @@ dialog small { font-weight: 400; color: var(--muted); }
       <div id="message" class="message" hidden></div>
       <div id="planner" hidden>
         <div class="days" id="days" role="group" aria-label="Kies een dag"></div>
-        <div class="hours" id="hours" role="group" aria-label="Kies je startuur"></div>
+        <div id="result" aria-live="polite"></div>
+        <div class="paneel uurkaart">
         <div class="controls">
-          <p class="legend">Wind in km/u, neerslag in mm</p>
+          <h2>Vertrekuur</h2>
           <label class="dur">Duur
             <select id="dur">
               <option value="0.75">45 min</option><option value="1">1 uur</option>
@@ -289,7 +363,10 @@ dialog small { font-weight: 400; color: var(--muted); }
             </select>
           </label>
         </div>
-        <div id="result" aria-live="polite"></div>
+        <div class="hours" id="hours" role="group" aria-label="Kies je startuur"></div>
+        <p class="legend">Wind in km/u, neerslag in mm</p>
+        </div>
+        <div id="raad"></div>
         <div class="dagdeel">
           <div id="kleding"></div>
           <div id="voorstellen" class="voorstellen" hidden></div>
@@ -331,8 +408,9 @@ dialog small { font-weight: 400; color: var(--muted); }
     <section id="route" aria-label="Route maken" hidden>
       <h2>Maak je route</h2>
       <p id="routerit"></p>
+      <div class="routevlak">
       <form class="routeform" id="routeform" novalidate>
-        <div class="mix">
+        <div class="mix paneel">
           <div class="mixkop">
             <div class="wissel" role="group" aria-label="Kies je rit op tijd of afstand">
               <button type="button" data-eenheid="tijd" aria-pressed="false">Tijd</button>
@@ -343,13 +421,13 @@ dialog small { font-weight: 400; color: var(--muted); }
           <div id="balken" aria-hidden="true"></div>
           <input id="km" class="kmschuif" type="range" min="10" max="150" step="1" value="25" aria-label="Lengte van je rit">
           <div id="as" aria-hidden="true"></div>
-          <p class="mixsleutel" id="mixsleutel" aria-hidden="true"><span style="--kleur:var(--blue-ink)">Hoogtemeters binnen je grens</span><span style="--kleur:var(--line)">Wat hier kan</span></p>
+          <p class="mixsleutel" id="mixsleutel" aria-hidden="true"><span style="--kleur:var(--groen-ink)">Hoogtemeters binnen je grens</span><span style="--kleur:var(--lijn)">Wat hier kan</span></p>
           <label class="schuif"><span>Klimmen <output id="maxuit" for="perkm">Geen grens</output></span>
             <input id="perkm" type="range" min="1" max="6.5" step="0.5" value="6.5">
             <span class="uiteinden"><span>Vlak</span><span>Heuvels</span></span></label>
           <p id="mixuitleg"></p>
         </div>
-        <div id="klimkeuze" role="group" aria-labelledby="klimkop">
+        <div id="klimkeuze" class="paneel" role="group" aria-labelledby="klimkop">
           <h3 id="klimkop">Zware klimmen</h3>
           <p id="klimuitleg" role="status">Tik aan wat je wil rijden. Kies je niets, dan kies ik zelf.</p>
           <div id="klimlijst"></div>
@@ -357,7 +435,7 @@ dialog small { font-weight: 400; color: var(--muted); }
         <div class="routeacties">
           <label>Wegen
             <select id="profiel">
-              <option value="fastbike-verylowtraffic">Rustig, liefst langs het water</option>
+              <option value="fastbike-verylowtraffic">Rustig, langs water en fietssnelweg</option>
               <option value="fastbike">Vlot doorrijden</option>
             </select>
           </label>
@@ -365,6 +443,7 @@ dialog small { font-weight: 400; color: var(--muted); }
           <button type="button" class="btn" id="andere" hidden>3 andere routes</button>
         </div>
       </form>
+      <div class="routekant">
       <div id="routemelding" role="status"></div>
       <div class="keuzes" id="keuzes" role="group" aria-label="Kies een route"></div>
       <div id="kaart" role="region" aria-label="Kaart met je route"></div>
@@ -372,14 +451,16 @@ dialog small { font-weight: 400; color: var(--muted); }
         <p class="legend">Versleep de speld om je startpunt te veranderen.</p>
         <div class="knoppen">
           <button type="button" class="btn" id="hier">Start op mijn locatie</button>
-          <button type="button" class="btn" id="thuis" hidden>Terug naar Betekom</button>
+          <button type="button" class="btn" id="thuis" hidden>Terug naar mijn vertrekplaats</button>
         </div>
       </div>
       <div id="routeuit"></div>
+      </div>
+      </div>
       <details>
         <summary>Over deze routes</summary>
-        <p>De route komt van BRouter, met kaartgegevens van OpenStreetMap. Je startpunt wordt daarvoor naar BRouter gestuurd en verder alleen op dit toestel bewaard.</p>
-        <p>Rustig betekent: jaagpaden, kleine wegen en wegen met een fietspad. Kijk de route na voor je vertrekt: wegenwerken staan er niet in.</p>
+        <p>De route komt van BRouter, met kaartgegevens van OpenStreetMap. Je startpunt wordt daarvoor naar BRouter gestuurd en verder alleen op dit toestel bewaard. De klimmen, jaagpaden en fietssnelwegen die ik zelf uitkoos, liggen rond Aarschot en Leuven.</p>
+        <p>Rustig betekent: jaagpaden, fietssnelwegen (F25 naar Leuven, F8 langs de Vaart), kleine wegen en wegen met een fietspad. De Leuvensesteenweg (N19) tussen Leuven en Aarschot vermijd ik zoveel mogelijk. Naar het meer van Rotselaar ga je liefst langs de Demer en over de Soldatenbrug. Kijk de route na voor je vertrekt: wegenwerken staan er niet in.</p>
         <p>De klimmen zijn opgemeten met het hoogtemodel van Vlaanderen. Het getal op het bord is de steilte van de zwaarste 100 meter.</p>
       </details>
     </section>
@@ -418,6 +499,18 @@ dialog small { font-weight: 400; color: var(--muted); }
       <button type="button" class="btn" id="cancel">Annuleren</button>
       <button type="submit" class="btn primary">Bewaren</button>
     </div>
+  </form>
+</dialog>
+<dialog id="plaatsdlg" aria-labelledby="plaatstitel">
+  <h2 id="plaatstitel">Waar vertrek je?</h2>
+  <form id="plaatsform" novalidate>
+    <p>Dan krijg je het weer en de routes voor jouw buurt.</p>
+    <button type="button" class="btn primary" id="plaatshier">Gebruik mijn locatie</button>
+    <label>Of zoek je gemeente <input name="q" type="search" maxlength="60" autocomplete="off" enterkeyhint="search"></label>
+    <button type="submit" class="btn">Zoeken</button>
+    <div id="plaatsuit" role="status"></div>
+    <p class="sub">Je vertrekplaats wordt alleen op dit toestel bewaard. Voor het weer gaat ze afgerond naar Open-Meteo, voor je routes naar BRouter.</p>
+    <div class="formacts"><button type="button" class="btn" id="plaatsdicht">Later</button></div>
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -496,9 +589,9 @@ const streek = g => WINDSTREKEN[(Math.round(g / 45) % 8 + 8) % 8];
 const VELDEN = ['temperature_2m', 'relative_humidity_2m', 'precipitation', 'snowfall', 'snow_depth', 'weather_code',
   'wind_speed_10m', 'wind_direction_10m', 'soil_temperature_0cm', 'is_day'];
 
-async function haalWeer() {
+async function haalWeer(p) {   // op 0,01 graad, dus ongeveer 1 km: genoeg voor het weer en beter voor je privacy
   const url = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
-    latitude: PLAATS.lat, longitude: PLAATS.lon, hourly: VELDEN.join(','), daily: 'sunrise,sunset',
+    latitude: p[1].toFixed(2), longitude: p[0].toFixed(2), hourly: VELDEN.join(','), daily: 'sunrise,sunset',
     timezone: 'Europe/Brussels', past_days: 1, forecast_days: 7
   });
   const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -682,7 +775,14 @@ const ICOON = {
   zon: lijn('M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'),
   maan: lijn('M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z'), wolk: WOLK,
   regen: WOLK + lijn('M8.5 19l-.8 2M12.5 19l-.8 2M16.5 19l-.8 2'), sneeuw: WOLK + lijn('M8 20h.01M12 21h.01M16 20h.01M10 18.6h.01M14 18.6h.01'),
-  mist: lijn('M4 8h13M7 12h13M4 16h12'), onweer: WOLK + lijn('M12.5 16l-2 3h3l-2 3')
+  mist: lijn('M4 8h13M7 12h13M4 16h12'), pijl: lijn('M12 20V5M6 11l6-6 6 6'),
+  Hoofd: lijn('M3.5 15.5a8.5 8.5 0 0 1 17 0zM8.5 15.5c0-3.500 1-6.500 3-8.400M15.500 15.500c0-3-.6-5.800-2-8.200'),
+  Bovenlichaam: lijn('M8.500 4L4 6.500 5.500 11 8 10v10h8V10l2.500 1L20 6.500 15.500 4a3.500 3 0 0 1-7 0z'),
+  Handen: lijn('M8.500 20v-4.500L5.200 12a1.400 1.400 0 0 1 2.100-1.800l1.200 1.200V7.500a4 4 0 0 1 8 0v8L15.500 20zM8.500 17h7.500'),
+  Benen: lijn('M7 4h10l1.200 16h-4.400L12 10.500 10.200 20H5.800zM6.800 7h10.400'), Voeten: lijn('M4 7.500V17h16v-1.800c0-2-1.800-2.500-4-3.200S12 9 11.500 7C9.800 8.300 7 8.600 4 7.500zM4 14h16'),
+  rit: lijn('M9.500 16a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM21.500 16a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM6 16l3.300-6.500h5.400L18 16l-4-9.500h2.500M8 7h3M9.300 9.500L12.200 16l2.500-6.500'),
+  training: lijn('M5 6h14v14H5zM5 10.500h14M9 3.500V7M15 3.500V7M9 15.200l2 2 4-4'),
+  route: lijn('M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM20 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM8 18h7.500a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16'), onweer: WOLK + lijn('M12.5 16l-2 3h3l-2 3')
 };
 function weertype(u) {
   const c = u.code;
@@ -699,6 +799,34 @@ function icoon(naam) {
   s.innerHTML = ICOON[naam];
   return s;
 }
+
+/* ---------- Landschap ---------- */
+// Heuvellijn uit de hoogtes van een route. Zonder route een rustige golf.
+function heuvelPad(r) {
+  const n = 60, z = r ? hoogtes(r, n) : Array.from({ length: n + 1 }, (_, i) => 9 * Math.sin(i / 9) + 5 * Math.sin(i / 4 + 1));
+  const laag = Math.min(...z), hoog = Math.max(laag + (r ? 30 : 1), ...z);
+  return 'M0 40' + z.map((v, i) => `L${i * 2} ${(35 - 25 * (v - laag) / (hoog - laag)).toFixed(1)}`).join('') + 'L120 40Z';
+}
+const VERTE = 'M0 40V22C10 17 18 12 30 14S48 22 58 18 78 6 92 9 110 18 120 15V40Z';
+function tafereel(rit, nee, ...kids) {
+  const u = rit.deel[rit.deel.length >> 1], weer = weertype(u)[0], z = zon[rit.datum], op = z ? uurGetal(z.op) : 7, onder = z ? uurGetal(z.onder) : 19;
+  const f = (rit.uur + rit.duur / 2 - op) / (onder - op), nat = ['regen', 'onweer'].includes(weer), nacht = f < -0.04 || f > 1.04;
+  const lucht = nacht ? 'nacht' : nat ? 'regen' : weer === 'sneeuw' ? 'sneeuw' : f < 0.1 || f > 0.9 ? 'schemer' : ['wolk', 'mist'].includes(weer) ? 'wolken' : 'zon';
+  const x = nacht ? 78 : 8 + 84 * Math.max(0, Math.min(1, f)), y = nacht ? 24 : 72 - 50 * Math.sin(Math.PI * Math.max(0.05, Math.min(0.95, f)));
+  const svg = (klas, vak, extra, inhoud) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('class', klas); n.setAttribute('viewBox', vak); n.setAttribute('preserveAspectRatio', extra); n.innerHTML = inhoud; return n; };
+  const wolk = (a, b, m) => `<g transform="translate(${a} ${b}) scale(${m})"><rect y="14" width="84" height="22" rx="11"/><circle cx="28" cy="16" r="15"/><circle cx="52" cy="12" r="18"/></g>`;
+  const wolken = weer === 'wolk' || weer === 'mist' || nat || weer === 'sneeuw';
+  const route = voorstel.rit?.datum === rit.datum && voorstel.rit.uur === rit.uur ? voorstel.routes[0] : null;
+  return el('div', { class: `tafereel lucht-${lucht}${nee ? ' nee' : ''}` },
+    el('div', { class: 'lucht', 'aria-hidden': 'true' }, el('span', { class: 'schijf', style: `left:${x.toFixed(1)}%;top:${y.toFixed(1)}%` }),
+      wolken && svg('wolk', '0 0 600 150', 'xMidYMin slice', wolk(70, 22, 1) + wolk(300, 10, 0.75) + wolk(430, 34, 1.1)
+        + (nat ? Array.from({ length: 26 }, (_, i) => `<path d="M${20 + i * 23} ${64 + i * 37 % 40}l-6 16"/>`).join('') : '')),
+      svg('heuvels', '0 0 120 40', 'none', `<path class="ver" d="${VERTE}"/><path class="voor" d="${heuvelPad(route)}"/>`)),
+    el('div', { class: 'grond' }, kids));
+}
+// Komt er een route bij, dan worden de heuvels het echte hoogteprofiel.
+function zetHeuvels() { const r = voorstel.routes[0]; if (r) $('#result .voor')?.setAttribute('d', heuvelPad(r)); }
+const SOORTKLAS = { Rustig: 'k-rustig', Blokken: 'k-zwaar', 'FTP-test': 'k-zwaar', Lang: 'k-lang', Lopen: 'k-loop', Gedaan: 'k-klaar' };
 
 const eersteUur = () => { const nu = nuBrussel(); return uren.findIndex(u => u.tijd > nu); };
 const eindeOk = i => i + Math.ceil(duur) <= uren.length;
@@ -845,9 +973,13 @@ function toonDagen() {
   const vandaag = nuBrussel().slice(0, 10);
   $('#days').replaceChildren(...dagen.map(d => {
     const t = uren.filter(u => u.datum === d).map(u => u.temp);
-    return el('button', { type: 'button', class: 'day', 'aria-pressed': String(d === gekozenDag), onclick: () => kiesDag(d) },
-      el('b', {}, d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(d, { weekday: 'long' }))),
-      el('span', {}, training(d).kort), el('span', {}, `${rond(Math.min(...t))} tot ${rond(Math.max(...t))}°C`));
+    const mijn = uren.filter(u => u.datum === d), middag = mijn.find(u => u.uur === 13) ?? mijn.at(-1), [ic, weer] = weertype(middag), soort = training(d).kort;
+    const naam = d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(d, { weekday: 'long' }));
+    return el('button', { type: 'button', class: 'day', 'aria-pressed': String(d === gekozenDag), onclick: () => kiesDag(d),
+      'aria-label': `${naam} ${datumTekst(d, { day: 'numeric', month: 'long' })}, ${weer}, ${rond(Math.min(...t))} tot ${rond(Math.max(...t))} graden, ${soort}` },
+      el('span', { class: 'dn' }, el('span', { class: 'lang' }, naam), el('span', { class: 'kort' }, datumTekst(d, { weekday: 'short' }).replace('.', ''))),
+      el('span', { class: 'dag' }, String(+d.slice(8))), icoon(ic), el('span', { class: 'tx' }, `${rond(Math.max(...t))}°`),
+      el('span', { class: `tr ${SOORTKLAS[soort] ?? ''}` }, { Rustdag: 'Rust', 'FTP-test': 'Test' }[soort] ?? soort));
   }));
   toonGekozenDag();
 }
@@ -872,30 +1004,31 @@ function toonUren() {
     const [ic, naam] = weertype(u);
     return el('button', {
       type: 'button', class: 'hour' + (u.dag ? '' : ' night'), 'data-tijd': u.tijd,
-      'aria-label': `${u.uur} uur, ${naam}, ${rond(u.temp)} graden, wind ${rond(u.wind)} km per uur${u.regen >= 0.1 ? `, ${komma(u.regen)} mm neerslag` : ''}${u.stop ? `, ${u.stop.kort}` : ''}`,
+      'aria-label': `${u.uur} uur, ${naam}, ${rond(u.temp)} graden, wind ${streek(u.richting)} ${rond(u.wind)} km per uur${u.regen >= 0.1 ? `, ${komma(u.regen)} mm neerslag` : ''}${u.stop ? `, ${u.stop.kort}` : ''}`,
       onclick: () => { geenMoment = false; start = u.tijd; markeer(); toonResultaat(); }
     },
       el('span', { class: 't' }, `${u.uur}u`), icoon(ic), el('span', { class: 'deg' }, `${rond(u.temp)}°`),
-      el('span', { class: 'w' }, `${streek(u.richting)} ${rond(u.wind)}`),
+      el('span', { class: 'w' }, windPijl(u.richting), String(rond(u.wind))),
       el('span', { class: 'r' }, u.regen >= 0.1 ? komma(u.regen) : ''), el('span', { class: 'bad' }, u.stop ? u.stop.kort : ''));
   }).filter(Boolean));
   markeer(true);
 }
+function windPijl(uit) { const n = icoon('pijl'); n.style.transform = `rotate(${rond(uit) + 180}deg)`; return n; }   // wijst waar de wind naartoe waait
 function markeer(scroll) {
   const i = uren.findIndex(u => u.tijd === start);
   const inRit = new Set(uren.slice(i, i + Math.ceil(duur)).map(u => u.tijd));
   for (const b of $('#hours').children) {
     const t = b.dataset.tijd;
-    b.classList.toggle('in', inRit.has(t));
+    b.classList.toggle('in', inRit.has(t)); b.classList.toggle('eerste', t === start); b.classList.toggle('laatste', t === [...inRit].at(-1));
     b.classList.toggle('stop', inRit.has(t) && !!uren.find(u => u.tijd === t).stop);
     b.setAttribute('aria-pressed', String(t === start));
-    if (scroll && t === start) $('#hours').scrollLeft = b.offsetLeft - 62;
+    if (scroll && t === start) $('#hours').scrollLeft = b.offsetLeft - 70;
   }
 }
 
 function toonResultaat() {
   const i = uren.findIndex(u => u.tijd === start), rit = maakRit(uren, i, duur), doel = $('#result');
-  $('#kleding').replaceChildren(); $('#uitleg').replaceChildren(); planVoorstel(rit);
+  $('#kleding').replaceChildren(); $('#uitleg').replaceChildren(); $('#raad').replaceChildren(); planVoorstel(rit);
   if (!rit) {
     doel.replaceChildren(el('div', { class: 'message' }, el('p', {}, 'De voorspelling loopt niet ver genoeg voor deze rit. Kies een vroeger uur of een kortere duur.')));
     return;
@@ -903,14 +1036,15 @@ function toonResultaat() {
   const wanneer = `${hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' }))} om ${rit.uur}u, ${duurTekst(duur)}`;
   if (rit.stop || geenMoment) {
     const v = volgendeVeilige(i);
-    doel.replaceChildren(el('div', { class: 'sign no' }, el('div', {},
-      el('h2', {}, geenMoment ? 'Geen goed moment' : 'Niet rijden'),
+    doel.replaceChildren(tafereel(rit, true,
+      el('h2', {}, geenMoment ? 'Geen goed moment' : `Niet rijden om ${rit.uur}u`),
       el('p', { class: 'when' }, geenMoment ? hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' })) : wanneer),
       el('p', { class: 'why' }, geenMoment ? 'Er is op deze dag geen veilig uur met genoeg daglicht meer.' : rit.stop.tekst),
       v >= 0
         ? el('button', { type: 'button', class: 'btn', onclick: () => { geenMoment = false; start = uren[v].tijd; gekozenDag = uren[v].datum; toonDagen(); toonUren(); toonResultaat(); $('#days').querySelector('[aria-pressed=true]')?.focus(); } },
             `Bekijk ${datumTekst(uren[v].datum, { weekday: 'long' })} ${uren[v].uur}u`)
-        : el('p', { class: 'why' }, 'Er is de komende dagen geen later veilig moment bij daglicht.'))), toonTraining());
+        : el('p', { class: 'why' }, 'Er is de komende dagen geen later veilig moment bij daglicht.')));
+    $('#raad').replaceChildren(toonTraining());
     return;
   }
   const { zones, tips } = advies(rit, kleren);
@@ -921,25 +1055,27 @@ function toonResultaat() {
   }
   const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
   doel.replaceChildren(
-    el('div', { class: 'sign' }, el('div', {},
-      el('h2', {}, 'Je kan rijden'),
-      el('p', { class: 'when' }, `${wanneer}, ongeveer ${rond(rit.v * duur)} km`),
+    tafereel(rit, false,
+      el('h2', {}, `Je kan rijden om ${rit.uur}u`),
+      el('p', { class: 'when' }, `${hoofdletter(datumTekst(rit.datum, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${duurTekst(duur)}, ongeveer ${rond(rit.v * duur)} km`),
       el('dl', { class: 'facts' }, feit('Temperatuur', `${rond(rit.temp)}°C`), feit('Voelt als', `${rond(rit.voelt)}°C`),
-        feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`)))),
+        feit('Wind', `${streek(rit.richting)} ${rond(rit.wind)} km/u`), feit('Neerslag', rit.regen < 0.1 ? 'Droog' : `${komma(rit.regen)} mm`))));
+  $('#raad').replaceChildren(
     ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []), toonTraining());
   $('#kleding').replaceChildren(
     el('div', { class: 'outfit' }, el('h2', {}, 'Dit doe je aan'),
-      zones.map(zn => el('div', { class: 'zone' }, el('h3', {}, zn.naam), el('ol', {}, zn.stukken.map(s => el('li', {},
-        el('p', { class: 'name' }, s.naam), s.sub && el('p', { class: 'sub' }, s.sub), s.ruil && el('p', { class: 'swap' }, s.ruil))))))));
+      el('div', { class: 'paneel' }, zones.map(zn => el('div', { class: 'zone' }, el('span', { class: 'pop', 'aria-hidden': 'true' }, icoon(zn.naam)), el('div', {}, el('h3', {}, zn.naam), el('ol', {}, zn.stukken.map(s => el('li', {},
+        el('p', { class: 'name' }, s.naam), s.sub && el('p', { class: 'sub' }, s.sub), s.ruil && el('p', { class: 'swap' }, s.ruil))))))))));
   $('#uitleg').replaceChildren(el('details', {}, el('summary', {}, 'Hoe is dit berekend?'),
       el('p', {}, `Je kledingregels volgen de gevoelstemperatuur bij ${rit.v} km/u rijsnelheid plus de wind. Het bereik van een kledingstuk, zoals 4 tot 14°C, wordt vergeleken met de gewone temperatuur.`),
       el('p', {}, `Kleding staat van binnen naar buiten. Veel wind is vanaf ${VEEL_WIND} km/u, regen vanaf 0,2 mm in een uur. De winter loopt van december tot en met februari.`),
+      el('p', {}, 'De heuvels bovenaan zijn het hoogteprofiel van je eerste route. De zon staat waar ze halverwege je rit staat.'),
       el('p', {}, 'Gladheid is een schatting op basis van sneeuw, ijzel, vorst aan de grond en neerslag in de 12 uur ervoor. Kijk altijd zelf naar de weg voor je vertrekt.')));
 }
 
 function toonFout() {
   $('#planner').hidden = true;
-  $('#status').textContent = `${PLAATS.naam}. Geen weer beschikbaar.`;
+  $('#status').textContent = `${plaatsNaam()}. Geen weer beschikbaar.`;
   const m = $('#message'); m.hidden = false;
   m.replaceChildren(el('p', {}, 'Het weer kon niet worden opgehaald. Controleer je internetverbinding en probeer opnieuw.'),
     el('button', { type: 'button', class: 'btn primary', onclick: laad }, 'Opnieuw proberen'));
@@ -955,23 +1091,26 @@ function gebruik(data, tijd) {
   return true;
 }
 const klok = t => new Date(t).toLocaleString('nl-BE', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-let bezig = false;
+let bezig = false, weerPlaats = null;
+const verhuisd = p => afstandKm(p, startpunt) > 3;
 async function laad() {
   if (bezig) return;
   bezig = true;
+  const p = startpunt;
   try {
-    const data = await haalWeer(), t = Date.now();
+    const data = await haalWeer(p), t = Date.now();
+    if (verhuisd(p)) return;   // intussen een andere plaats gekozen: hieronder begint het opnieuw
     if (!gebruik(data, t)) throw new Error('geen uren');
-    store.set('fiets.weer', { t, data });
-    $('#status').textContent = `${PLAATS.naam}. Weer van ${klok(t)}.`;
+    store.set('fiets.weer', { t, data, p });
+    $('#status').textContent = `${plaatsNaam()}. Weer van ${klok(t)}.`;
   } catch (e) {
     console.warn('Weer ophalen mislukt:', e);
     const oud = store.get('fiets.weer', null);
     let ok = false;
-    try { ok = oud?.t > 0 && oud.t <= Date.now() && gebruik(oud.data, oud.t); } catch { ok = false; }
-    if (ok) $('#status').textContent = `${PLAATS.naam}. Geen verbinding, dit is het weer van ${klok(oud.t)}.`;
+    try { ok = !verhuisd(oud?.p ?? BETEKOM) && oud?.t > 0 && oud.t <= Date.now() && gebruik(oud.data, oud.t); } catch { ok = false; }
+    if (ok) $('#status').textContent = `${plaatsNaam()}. Geen verbinding, dit is het weer van ${klok(oud.t)}.`;
     else toonFout();
-  } finally { bezig = false; }
+  } finally { bezig = false; weerPlaats = p; if (verhuisd(p)) laad(); }
 }
 
 /* ---------- Trainingsplan tonen ---------- */
@@ -996,12 +1135,12 @@ function routeVoorDag(d) {
 const weerKort = rit => `${rond(rit.temp)}°C, wind ${streek(rit.richting)} ${rond(rit.wind)} km/u, ${rit.regen < 0.1 ? 'droog' : `${komma(rit.regen)} mm regen`}`;
 function dagRij(d, vandaag, plan, garmin, teDoen) {
   const t = plan[d], i = t ? besteMoment(d, t.duur) : -1, id = gedaan[d], dag = datumTekst(d, { weekday: 'long' });
-  const kop = el('h3', {}, d === vandaag ? 'Vandaag' : hoofdletter(dag), ' ', el('span', {}, datumTekst(d, { day: 'numeric', month: 'short' })));
-  const rij = (soort, ...kids) => el('li', { class: `dagrij ${soort}`, 'data-dag': d }, kop, el('div', {}, kids));
+  const kop = el('h3', { 'aria-label': `${d === vandaag ? 'Vandaag, ' : ''}${dag} ${datumTekst(d, { day: 'numeric', month: 'long' })}` }, datumTekst(d, { weekday: 'short' }).replace('.', ''), el('b', {}, String(+d.slice(8))));
+  const rij = (soort, ...kids) => el('li', { class: `dagrij ${soort}${d === vandaag ? ' vandaag' : ''}`, 'data-dag': d }, kop, el('div', {}, kids));
   const knop = (tekst, onclick) => el('button', { type: 'button', class: 'kaal', 'aria-label': `${tekst}, ${dag}`, onclick }, tekst);
-  if (id || garmin.includes(d)) return rij('', el('p', { class: 'naam' }, `${id ? NAMEN[id] : 'Rit uit Garmin'}: gedaan`), ritVan(d) && el('p', { class: 'sub' }, ritTekst(d, id)), id && el('div', { class: 'knoppen' }, knop('Toch niet gedaan', () => vink(d, null))));
+  if (id || garmin.includes(d)) return rij('k-klaar', el('p', { class: 'naam' }, `${id ? NAMEN[id] : 'Rit uit Garmin'}: gedaan`), ritVan(d) && el('p', { class: 'sub' }, ritTekst(d, id)), id && el('div', { class: 'knoppen' }, knop('Toch niet gedaan', () => vink(d, null))));
   if (d === examens) return rij('rust', el('p', {}, 'Examendag'));
-  if (t) return rij('', el('p', { class: 'naam' }, t.titel),
+  if (t) return rij(SOORTKLAS[t.kort] ?? '', el('p', { class: 'naam' }, t.titel),
     el('p', i >= 0 ? { class: 'moment' } : { class: 'sub' }, i >= 0 ? `${besteZin(uren[i].uur, t)}.` : zon[d] ? 'Geen veilig moment met genoeg daglicht.' : 'Het beste uur komt hier zodra het weer bekend is.'),
     i >= 0 && el('p', { class: 'sub' }, `${hoofdletter(weerKort(maakRit(uren, i, t.duur)))}.`),
     el('p', { class: 'sub' }, t.tekst),
@@ -1015,12 +1154,12 @@ function toonSchema() {
   // Het bord: de eerstvolgende rit waarvoor we het weer kennen.
   let eerst = null;
   for (let n = 0; n < 7 && !eerst; n++) { const d = plusDagen(vandaag, n), t = training(d), i = t.rust || t.loop ? -1 : besteMoment(d, t.duur); if (i >= 0) eerst = { d, t, i }; }
-  $('#volgende').replaceChildren(eerst ? el('div', { class: 'sign' }, el('div', {},
+  $('#volgende').replaceChildren(eerst ? tafereel(maakRit(uren, eerst.i, eerst.t.duur), false,
     el('h2', {}, `${besteZin(uren[eerst.i].uur, eerst.t)}`),
     el('p', { class: 'when' }, `${eerst.d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(eerst.d, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${weerKort(maakRit(uren, eerst.i, eerst.t.duur))}, ${zichtTekst(eerst.d, uren[eerst.i].uur, eerst.t.duur)}`),
     el('p', { class: 'why' }, eerst.t.tekst),
     el('div', { class: 'knoppen' }, el('button', { type: 'button', class: 'btn', onclick: () => routeVoorDag(eerst.d) }, 'Maak mijn route'),
-      el('button', { type: 'button', class: 'btn', onclick: () => { kiesDag(eerst.d); toonDeel('rit'); } }, 'Weer en kleren'))))
+      el('button', { type: 'button', class: 'btn', onclick: () => { kiesDag(eerst.d); toonDeel('rit'); } }, 'Weer en kleren')))
     : el('div', { class: 'message' }, el('p', {}, uren.length ? 'De komende dagen is er geen rit meer die veilig bij daglicht past.' : 'Zonder weer kan ik geen beste uur geven. Je schema staat hieronder.')));
   $('#weken').replaceChildren(...[deze, plusDagen(deze, 7)].map((ma, nr) => {
     const { naam, lijst, min } = weekLijst(ma), plan = weekplan(ma), garmin = garminDagen(ma), teDoen = nogTeDoen(ma), dagen = [0, 1, 2, 3, 4, 5, 6].map(n => plusDagen(ma, n));
@@ -1170,6 +1309,7 @@ function bewaar() {
   if (!store.set('fiets.kleren', kleren)) toast('Je browser kan dit niet bewaren. Je wijziging verdwijnt als je de pagina sluit.');
   toonKast(); if (uren.length) toonResultaat();
 }
+const plaatsVan = soort => soort === 'muts' ? 'Hoofd' : /hand/.test(soort) ? 'Handen' : /broek|been/i.test(soort) ? 'Benen' : soort === 'overschoenen' ? 'Voeten' : 'Bovenlichaam';
 function toonKast() {
   const vandaag = nuBrussel().slice(0, 10);
   const groepen = [
@@ -1183,7 +1323,7 @@ function toonKast() {
       const bereik = x.min !== null && x.max !== null ? `${x.min} tot ${x.max}°C` : x.min !== null ? `Vanaf ${x.min}°C` : x.max !== null ? `Tot ${x.max}°C` : '';
       const sub = [SOORTEN[x.soort] === x.naam ? '' : SOORTEN[x.soort], bereik,
         x.vanaf > vandaag ? `Rond ${datumTekst(x.vanaf, { day: 'numeric', month: 'long', year: 'numeric' })}` : '', x.notitie].filter(Boolean).join('. ');
-      return el('li', { class: 'item' },
+      return el('li', { class: 'item' }, el('span', { class: 'pop', 'aria-hidden': 'true' }, icoon(plaatsVan(x.soort))),
         el('div', {}, el('p', { class: 'name' }, x.naam), sub && el('p', { class: 'sub' }, sub)),
         el('button', { type: 'button', class: 'kaal', 'aria-label': `${x.naam} aanpassen`, onclick: () => open(x) }, 'Aanpassen'));
     }))];
@@ -1322,20 +1462,28 @@ async function heuvelPunten(van, windUit, schaal, draai, spiegel, n, mild) {
 }
 const VORM_OMTREK = (() => { const p = [[0, 0], ...VORM, [0, 0]]; let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; })();
 
-// Verharde jaagpaden en rustige wegen langs het water (uit OpenStreetMap), als één ketting: Demer, Dijle tot Mechelen, Vaart tot Leuven.
+// Verharde jaagpaden en rustige wegen langs het water (uit OpenStreetMap), als één ketting: Demer, Dijle tot Mechelen, Vaart (met de F8) tot Leuven.
+// Daarna de fietssnelweg F25 van Leuven tot Gelrode, met de bewegwijzerde omleidingen. Het laatste stuk naar Aarschot ligt nog langs de N19, dus dat laten we weg.
+const SNEL = 'de fietssnelweg F25';
 const WATER = [
   ['de Demer', [[4.8503, 50.9854], [4.8302, 50.9866], [4.8101, 50.9873], [4.8001, 50.9814], [4.79, 50.9802], [4.7305, 50.9716], [4.7103, 50.9695], [4.7016, 50.9685]]],
   ['de Dijle', [[4.6914, 50.9694], [4.6758, 50.9809], [4.6697, 50.9858], [4.6503, 50.9854], [4.5349, 51.0063], [4.51, 51.0149], [4.49, 51.0227]]],
-  ['de Vaart', [[4.4767, 51.0184], [4.506, 51.0028], [4.5307, 50.9916], [4.5493, 50.9813], [4.5676, 50.9687], [4.5939, 50.956], [4.6104, 50.9532], [4.6307, 50.9493], [4.6503, 50.9456], [4.6666, 50.9392], [4.6788, 50.9312], [4.6923, 50.9241], [4.704, 50.9185], [4.7065, 50.9061], [4.7068, 50.8935]]]
+  ['de Vaart', [[4.4767, 51.0184], [4.506, 51.0028], [4.5307, 50.9916], [4.5493, 50.9813], [4.5676, 50.9687], [4.5939, 50.956], [4.6104, 50.9532], [4.6307, 50.9493], [4.6503, 50.9456], [4.6666, 50.9392], [4.6788, 50.9312], [4.6923, 50.9241], [4.704, 50.9185], [4.7065, 50.9061], [4.7068, 50.8935]]],
+  [SNEL, [[4.7169, 50.8985], [4.7196, 50.9098], [4.7227, 50.9201], [4.721, 50.934], [4.7315, 50.9472], [4.7415, 50.9518], [4.7545, 50.9618], [4.7664, 50.9643], [4.7829, 50.9684]]],
+  // Verharde wegen zonder doorgaand verkeer van Werchter tot Leuven: Dijlekant, Achterheidestraat, Wijgmaalbroek, Lijnloperspad.
+  ['het Wijgmaalbroek', [[4.6936, 50.9665], [4.6913, 50.9591], [4.6967, 50.9531], [4.7022, 50.9476], [4.7043, 50.9387], [4.708, 50.932], [4.7051, 50.927], [4.7022, 50.9225], [4.7066, 50.9167], [4.7098, 50.9129]]]
 ];
 const KETTING = WATER.flatMap(([, p]) => p), KETTINGKM = cumulatief(KETTING);
+// Demer, Dijle en Vaart hangen aan elkaar. De F25 en het Wijgmaalbroek zijn losse stukken: nooit in één keer van het ene op het andere.
+const GROEP = WATER.flatMap(([, p], i) => p.map(() => Math.max(2, i))), sprong = (a, b) => GROEP[a] !== GROEP[b];
+const snelKm = (a, b) => GROEP[a] > 2 && !sprong(a, b) ? Math.abs(KETTINGKM[a] - KETTINGKM[b]) : 0;
 // Alle lussen die één of twee stukken water verbinden en ongeveer `doel` km lang zijn, met een ruwe score.
 function waterLussen(van, doel, windUit) {
   const n = KETTING.length, thuis = KETTING.map(p => 1.3 * afstandKm(van, p)), uit = [];
   const over = KETTING.map(a => KETTING.map(b => 1.3 * afstandKm(a, b))), langs = (a, b) => 1.08 * Math.abs(KETTINGKM[a] - KETTINGKM[b]);
   const probeer = delen => {
     let L = thuis[delen[0][0]] + thuis[delen.at(-1)[1]], water = 0;
-    delen.forEach(([a, b], i) => { const w = langs(a, b); L += w; water += w; if (i) L += over[delen[i - 1][1]][a]; });
+    delen.forEach(([a, b], i) => { const w = langs(a, b); L += w; water += w + 0.6 * snelKm(a, b); if (i) L += over[delen[i - 1][1]][a]; });
     if (Math.abs(L - doel) > 0.07 * doel) return;
     const punten = delen.flatMap(([a, b]) => { const r = []; for (let i = a; ; i += Math.sign(b - a)) { r.push(i); if (i === b) return r; } });
     // Oppervlakte: smalle lussen betekenen vaak twee keer dezelfde weg.
@@ -1350,12 +1498,12 @@ function waterLussen(van, doel, windUit) {
   };
   const dichtbij = [...KETTING.keys()].filter(i => thuis[i] < 0.6 * doel);
   for (const a of dichtbij) for (const b of dichtbij) {
-    if (a === b) continue;
+    if (a === b || sprong(a, b)) continue;
     probeer([[a, b]]);
     if (thuis[a] + langs(a, b) + thuis[b] > 1.07 * doel) continue;
     for (const c of dichtbij) {
       if (c >= Math.min(a, b) && c <= Math.max(a, b) || thuis[a] + langs(a, b) + over[b][c] > doel) continue;
-      for (const d of dichtbij) if (d !== c && (Math.min(c, d) > Math.max(a, b) || Math.max(c, d) < Math.min(a, b))) probeer([[a, b], [c, d]]);
+      for (const d of dichtbij) if (d !== c && !sprong(c, d) && (Math.min(c, d) > Math.max(a, b) || Math.max(c, d) < Math.min(a, b))) probeer([[a, b], [c, d]]);
     }
   }
   return uit.sort((p, q) => q.score - p.score).slice(0, 400);
@@ -1394,10 +1542,12 @@ function routeTitel(r) {
     return namen.length > 3 ? `Over ${namen.length} zware klimmen` : 'Over ' + opsomming(namen);
   }
   const namen = Object.entries(r.water).filter(([, km]) => km >= 1.5).sort((a, b) => b[1] - a[1]).map(([n]) => n);
-  return namen.length ? 'Langs ' + opsomming(namen) : 'Over kleine wegen';
+  const snel = namen.includes(SNEL), water = namen.filter(n => n !== SNEL);
+  return !namen.length ? 'Over kleine wegen' : !water.length ? `Over ${SNEL}` : `Langs ${opsomming(water)}${snel ? ` en over ${SNEL}` : ''}`;
 }
+const waterKm = r => Object.entries(r.water).reduce((s, [n, km]) => n === SNEL || n === 'het Wijgmaalbroek' ? s : s + km, 0);
 
-/* Zware klimmen, opgemeten met het Digitaal Hoogtemodel Vlaanderen (1 m): lengte en hoogte in m, steil = % over de steilste 100 m, punten = voet, midden, top.
+/* Zware klimmen, opgemeten met het Digitaal Hoogtemodel Vlaanderen (1 m): lengte en hoogte in m, steil = % over de steilste 100 m, punten = voet, midden, top en soms het einde van de afdaling.
    Daarna, per windstreek, langs welk punt je vloeiend aankomt aan de voet en vloeiend verder rijdt na de top (nagekeken met BRouter).
    Ontbreekt een windstreek, dan loopt het vanzelf goed. */
 const KLIMMEN = [
@@ -1405,16 +1555,20 @@ const KLIMMEN = [
   ['Meesberg', 'de Meesberg', 'Holsbeek', 710, 42, 9, [[4.75836, 50.91998], [4.75463, 50.91785], [4.75079, 50.91578]], {}, { N: [4.75651, 50.91173], O: [4.75651, 50.91173], W: [4.75645, 50.91352] }, '200 m kasseien'],
   ['Het Rot', 'het Rot', 'Gelrode', 690, 26, 5, [[4.80782, 50.96435], [4.81072, 50.96262], [4.81415, 50.96019]], { Z: [4.79875, 50.96245] }, { N: [4.80231, 50.95311], W: [4.80231, 50.95311] }],
   ['Donkerstraat', 'de Donkerstraat', 'Gelrode', 510, 33, 10, [[4.79875, 50.96245], [4.79876, 50.96017], [4.79875, 50.9579]], { Z: [4.79507, 50.96136] }, { N: [4.79534, 50.96015], O: [4.80633, 50.95689], W: [4.79534, 50.96015] }],
-  ['Eikelberg', 'de Eikelberg', 'Gelrode', 190, 17, 10, [[4.80454, 50.97326], [4.80418, 50.97248], [4.80428, 50.97163]], { Z: [4.80139, 50.97216] }, { N: [4.80139, 50.97216], O: [4.803, 50.97038], W: [4.80266, 50.97018] }],
-  ['Papenakkerstraat', 'de Papenakkerstraat', 'Aarschot', 310, 21, 10, [[4.81362, 50.97664], [4.81409, 50.97534], [4.81395, 50.97407]], { N: [4.81603, 50.97786], O: [4.8177, 50.97851], Z: [4.80266, 50.97018] }, { N: [4.82638, 50.97727], O: [4.82638, 50.97727], W: [4.81286, 50.97069] }],
+  ['Waterloosstraat', 'de Waterloosstraat', 'Gelrode', 1090, 37, 5, [[4.79466, 50.96171], [4.78891, 50.95785], [4.78523, 50.95463], [4.77941, 50.94882]], { Z: [4.7987, 50.9628] }, { N: [4.76686, 50.94735] }, 'omlaag langs de Stenenmuurstraat'],
+  ['Eikelberg', 'de Eikelberg', 'Gelrode', 190, 17, 10, [[4.80454, 50.97326], [4.80418, 50.97248], [4.80428, 50.97163]], { Z: [4.80139, 50.97216], W: [4.80139, 50.97216] }, { N: [4.80139, 50.97216], O: [4.803, 50.97038], W: [4.80266, 50.97018] }],
+  ['Papenakkerstraat', 'de Papenakkerstraat', 'Aarschot', 310, 21, 10, [[4.81362, 50.97664], [4.81409, 50.97534], [4.81395, 50.97407]], { N: [4.81603, 50.97786], O: [4.8177, 50.97851], Z: [4.80266, 50.97018], W: [4.80266, 50.97018] }, { N: [4.82638, 50.97727], O: [4.82638, 50.97727], W: [4.81286, 50.97069] }],
   ['Schoonhovendreef', 'de Schoonhovendreef', 'Aarschot', 490, 37, 14, [[4.84762, 50.9799], [4.84507, 50.97841], [4.84245, 50.9769]], { Z: [4.84339, 50.98077] }, { N: [4.83635, 50.98016], O: [4.84711, 50.97232], W: [4.84153, 50.97636] }],
-  ['Maaldersstraat', 'de Maaldersstraat', 'Aarschot', 130, 17, 14, [[4.83465, 50.98355], [4.8344, 50.98298], [4.83431, 50.98244]], {}, { N: [4.83516, 50.98164], O: [4.83516, 50.98164], Z: [4.83516, 50.98164], W: [4.83516, 50.98164] }]
-].map(([naam, zin, plaats, lengte, hoogte, steil, punten, voor, na, noot]) => ({ naam, zin, plaats, lengte, hoogte, steil, punten, voor, na, noot, weg: lengte / 1000 }));
+  ['Maaldersstraat', 'de Maaldersstraat', 'Aarschot', 130, 17, 14, [[4.83465, 50.98355], [4.8344, 50.98298], [4.83431, 50.98244]], {}, { N: [4.83516, 50.98164], O: [4.83516, 50.98164], Z: [4.83516, 50.98164], W: [4.83516, 50.98164] }],
+  ['Kasteeldreef', 'de Kasteeldreef', 'Linden', 540, 33, 9, [[4.76195, 50.89599], [4.76117, 50.89864], [4.76015, 50.90066]], { N: [4.75188, 50.89383] }, { Z: [4.76579, 50.90293] }]
+].map(([naam, zin, plaats, lengte, hoogte, steil, punten, voor, na, noot]) => ({ naam, zin, plaats, lengte, hoogte, steil, punten, voor, na, noot, weg: lengte / 1000 + (punten[3] ? 1.1 * afstandKm(punten[2], punten[3]) : 0) }));
 const windstreek = (van, naar) => 'NOZW'[Math.round(((koers(van, naar) % 360 + 360) % 360) / 90) % 4];
 // Tussenpunten van a naar b, zodat je nergens moet omkeren. i = klim waar je van de top komt, j = klim die je gaat oprijden.
-const VANKLIMNAARKLIM = { '1>0': [4.76124, 50.91229], '4>5': [4.80139, 50.97216], '5>4': [4.7942, 50.96472] };   // buren waar de windstreek niet volstaat
+const OVERDEHEUVEL = [[4.79875, 50.9579], [4.7987, 50.9628]];   // van de Stenenmuurstraat terug naar Gelrode
+const VANKLIMNAARKLIM = { '1>0': [[4.76124, 50.91229]], '5>6': [[4.80139, 50.97216]], '6>5': [[4.7942, 50.96472]], '3>4': [[4.79534, 50.96015]], '4>2': OVERDEHEUVEL, '4>3': [[4.81072, 50.96262], [4.80782, 50.96435]],
+  '4>5': [...OVERDEHEUVEL, [4.80139, 50.97216]], '4>6': [...OVERDEHEUVEL, [4.80266, 50.97018]], '4>8': OVERDEHEUVEL };   // buren waar de windstreek niet volstaat
 function vloeiend(a, b, i, j) {
-  if (VANKLIMNAARKLIM[i + '>' + j]) return [VANKLIMNAARKLIM[i + '>' + j]];
+  if (VANKLIMNAARKLIM[i + '>' + j]) return VANKLIMNAARKLIM[i + '>' + j];
   const na = i === null ? null : KLIMMEN[i].na[windstreek(a, b)], voor = j === null ? null : KLIMMEN[j].voor[windstreek(b, na ?? a)];
   return [na, voor].filter(Boolean);
 }
@@ -1446,8 +1600,8 @@ const klimAfstand = (van, rij) => rij.length ? Math.min(...rij.map(l => klimToch
 function klimLussen(van, doel, windUit, { moet = [], max = null, alleen = 0 } = {}) {
   const tochten = klimTochten(van), uit = [], vulling = [];
   const thuis = KETTING.map(p => OMWEG * afstandKm(van, p));
-  for (let a = 0; a < KETTING.length; a++) for (let b = 0; b < KETTING.length; b++) if (thuis[b] < doel / 2)
-    vulling.push({ punten: Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => KETTING[a + i * Math.sign(b - a)]), L: 1.08 * Math.abs(KETTINGKM[a] - KETTINGKM[b]) + thuis[b], water: Math.abs(KETTINGKM[a] - KETTINGKM[b]) });
+  for (let a = 0; a < KETTING.length; a++) for (let b = 0; b < KETTING.length; b++) if (thuis[b] < doel / 2 && !sprong(a, b))
+    vulling.push({ punten: Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => KETTING[a + i * Math.sign(b - a)]), L: 1.08 * Math.abs(KETTINGKM[a] - KETTINGKM[b]) + thuis[b], water: Math.abs(KETTINGKM[a] - KETTINGKM[b]) + 0.6 * snelKm(a, b) });
   for (let h = 0; h < 360; h += 30) for (let r = 4; r < doel / 3; r += 4) for (const z of [35, -35]) {
     const p = verplaats(van, h, r), q = verplaats(van, h + z, r);
     vulling.push({ punten: [p, q], L: OMWEG * (afstandKm(p, q) + r), water: 0 });
@@ -1512,10 +1666,23 @@ const opsomming = r => r.length < 2 ? r.join('') : `${r.slice(0, -1).join(', ')}
 
 const wacht = ms => new Promise(ok => setTimeout(ok, ms));
 // Hoogstens 2 vragen tegelijk aan de gratis dienst, en een tijdje maar 1 als ze zegt dat het te druk is. Antwoorden houden we bij zolang de pagina open is.
+// De N19 (Leuvensesteenweg en Aarschotsesteenweg) van Leuven tot Aarschot: liever niet erlangs, oversteken mag.
+// Een rij cirkels van 90 m waarin elke meter 6 keer extra telt. Vlak bij je tussenpunten laten we ze weg, anders raak je niet aan de voet van een klim.
+const N19 = [[4.70656, 50.88737], [4.70709, 50.90052], [4.70949, 50.90205], [4.70893, 50.90402], [4.71134, 50.90466], [4.71087, 50.90562], [4.72487, 50.93086], [4.72487, 50.93086], [4.727, 50.93436], [4.73597, 50.9391], [4.7596, 50.95338], [4.78475, 50.96417], [4.79373, 50.96923], [4.82771, 50.9824]];
+const N19CIRKELS = (() => { const cum = cumulatief(N19), uit = []; for (let k = 0; k < cum.at(-1); k += 0.15) uit.push(puntOp(N19, cum, k)); return uit; })();
+// De baan door Heikant telt 1,6 keer. Zo ga je naar het meer van Rotselaar langs de Demer en over de Soldatenbrug, een halve km langer maar mooier.
+const HEIKANT = [[4.7705, 50.9705], [4.763, 50.969], [4.7555, 50.9675], [4.748, 50.966], [4.7405, 50.9635], [4.733, 50.9608]];
+function mijden(punten) {
+  const lon = punten.map(p => p[0]), lat = punten.map(p => p[1]);
+  const heikant = Math.min(...lon) < 4.79 && Math.max(...lon) > 4.71 && Math.min(...lat) < 50.98 && Math.max(...lat) > 50.95 ? HEIKANT.map(c => `${c.join()},480,1.6`) : [];
+  return [...N19CIRKELS.filter(c => c[0] > Math.min(...lon) - 0.04 && c[0] < Math.max(...lon) + 0.04 && c[1] > Math.min(...lat) - 0.025 && c[1] < Math.max(...lat) + 0.025
+    && punten.every(p => afstandKm(p, c) > 0.35)).map(c => `${c[0].toFixed(4)},${c[1].toFixed(4)},90,6`), ...heikant].join('|');
+}
 const antwoorden = new Map(), wachtrij = [];
 let onderweg = 0, vorigeVraag = 0, rustigTot = 0;
 async function vraagRoute(punten, profiel, stop) {
-  const vraag = '' + new URLSearchParams({ lonlats: punten.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('|'), profile: profiel, alternativeidx: 0, format: 'geojson' });
+  const nogos = mijden(punten);
+  const vraag = '' + new URLSearchParams({ lonlats: punten.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('|'), profile: profiel, alternativeidx: 0, format: 'geojson', ...(nogos && { nogos }) });
   if (antwoorden.has(vraag)) return { ...antwoorden.get(vraag) };
   while (onderweg >= (Date.now() < rustigTot ? 1 : 2)) await new Promise(ok => wachtrij.push(ok));
   onderweg++;
@@ -1759,6 +1926,7 @@ async function zoekDrie(vraag, voortgang, gevonden) {
   for (const r of reserve.sort((p, q) => mist(p) - mist(q) || (heuvelachtig && !moet.length ? q.stijging - p.stijging : p.score - q.score))) {
     // Liever 2 mooie routes dan een derde met veel dubbele weg of een heel andere afstand.
     if (goed.length && (r.dubbel / r.cum.at(-1) > 0.08 || Math.abs(r.cum.at(-1) - km) / km > 0.2)) continue;
+    if (goed.length && moet.length && mist(r) === moet.length) continue;   // geen enkele gekozen klim: dat is niet wat je vroeg
     if (goed.length < 3 && goed.every(g => overlap(r, g) < (moet.length ? 0.9 : 0.8))) neem(r);
   }
   if (!goed.length && laagste === Infinity) throw laatsteFout;
@@ -1807,9 +1975,16 @@ ${route.lijn.map(p => `    <trkpt lat="${p[1]}" lon="${p[0]}">${p[2] === undefin
 }
 
 /* ---------- Route: scherm ---------- */
-const THUIS = [PLAATS.lon, PLAATS.lat], HEEN = '#0b4a99', TERUG = '#d0460a';
+const BETEKOM = [PLAATS.lon, PLAATS.lat], HEEN = '#0b4a99', TERUG = '#d0460a';
+const isPunt = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85;
 let startpunt = store.get('fiets.start', null), kaart = null, speld = null, lagen = null;
-if (!Array.isArray(startpunt) || startpunt.length !== 2 || !startpunt.every(Number.isFinite) || Math.abs(startpunt[0]) > 180 || Math.abs(startpunt[1]) > 85) startpunt = THUIS;
+// Je vaste vertrekplaats. Het startpunt kan je op de kaart even verslepen. Zonder keuze begint de app in Betekom.
+let thuis = store.get('fiets.thuis', null);
+const thuisGekozen = () => isPunt(thuis?.p) && typeof thuis.naam === 'string';
+if (!thuisGekozen()) thuis = null;
+if (!isPunt(startpunt)) startpunt = thuis?.p ?? BETEKOM;
+const thuisPunt = () => thuis?.p ?? BETEKOM;
+const plaatsNaam = () => afstandKm(startpunt, thuisPunt()) < 5 ? thuis?.naam ?? PLAATS.naam : 'Eigen startpunt';
 let routes = [], route = null, variant = 0, kmZelf = false, zoekt = false, routeStop = null, metKlim = true, zelfRoute = false;
 const past = (r, km) => Math.abs(r.cum.at(-1) - km) / km;   // hoe ver zit de lengte ernaast?
 const VRIJ = 6.5;   // helemaal rechts op de schuif: geen grens
@@ -1817,7 +1992,7 @@ const maxNu = km => +$('#perkm').value >= VRIJ ? null : rond(+$('#perkm').value 
 // Hoeveel je per km kan klimmen op een heuvellus vanaf Betekom, gemeten met echte routes: [km, m per km].
 const KLIM = [[10, 3.4], [20, 5.2], [30, 5.4], [40, 6.9], [60, 5], [85, 4.1], [120, 5], [140, 5.6], [150, 5.6]];
 function kanKlimmen(km) {
-  if (afstandKm(startpunt, THUIS) > 8) return null;   // verder weg weten we het niet
+  if (afstandKm(startpunt, BETEKOM) > 8) return null;   // verder weg weten we het niet
   const i = Math.max(1, Math.min(KLIM.length - 1, KLIM.findIndex(k => k[0] >= km) < 0 ? KLIM.length - 1 : KLIM.findIndex(k => k[0] >= km)));
   const [[a, x], [b, y]] = [KLIM[i - 1], KLIM[i]], f = Math.max(0, Math.min(1, (km - a) / (b - a)));
   return km * (x + f * (y - x));
@@ -1859,7 +2034,7 @@ async function openRoute() {
 }
 function toonRouteRit() {
   const rit = huidigeRit();
-  $('#thuis').hidden = startpunt[0] === THUIS[0] && startpunt[1] === THUIS[1];
+  $('#thuis').hidden = afstandKm(startpunt, thuisPunt()) < 0.02;
   if (!rit) { $('#routerit').textContent = 'Kies eerst een rit met weer bij "Rit". Zonder weer kan ik de wind niet meenemen.'; $('#maak').disabled = true; return; }
   const w = gemWind(rit);
   $('#maak').disabled = zoekt; $('#andere').setAttribute('aria-disabled', String(zoekt));
@@ -1878,6 +2053,7 @@ function zetStart(p) {
   startpunt = p; store.set('fiets.start', p); routeStop?.abort();
   if (speld) { speld.setLatLng([p[1], p[0]]); if (!kaart.getBounds().contains(speld.getLatLng())) kaart.panTo(speld.getLatLng()); }
   wisRoute(); toonRouteRit();
+  if (weerPlaats && afstandKm(weerPlaats, p) > 3) laad();
 }
 function wisRoute(houVariant) {
   routes = []; route = null; if (!houVariant) variant = 0;
@@ -1924,14 +2100,28 @@ function kiesKlim(i) {
 }
 const KLIMTEKST = 'Tik aan wat je wil rijden. Kies je niets, dan kies ik zelf.';
 // Hoogteprofiel van een route, met de klimmen in het rood.
-function profiel(r) {
-  const n = 120, L = r.cum.at(-1), z = [];
+function hoogtes(r, n) {
+  const L = r.cum.at(-1), z = [];
   for (let i = 0, j = 0; i <= n; i++) { while (j < r.cum.length - 1 && r.cum[j] < L * i / n) j++; z.push(r.lijn[j][2] ?? 0); }
+  return z;
+}
+// De vorm van de lus, met je startpunt.
+function miniLus(r) {
+  const stap = Math.max(1, Math.floor(r.lijn.length / 90)), p = r.lijn.filter((_, i) => i % stap === 0).map(q => [q[0] * Math.cos(r.lijn[0][1] * RAD), -q[1]]);
+  const x = p.map(q => q[0]), y = p.map(q => q[1]), x0 = Math.min(...x), y0 = Math.min(...y), b = Math.max(...x) - x0, h = Math.max(...y) - y0, m = 64 / (Math.max(b, h) || 1);
+  const xy = p.map(q => [(6 + (q[0] - x0) * m + (64 - b * m) / 2).toFixed(1), (6 + (q[1] - y0) * m + (64 - h * m) / 2).toFixed(1)]);
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 76 76'); s.setAttribute('class', 'lus'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = `<path d="M${xy.map(q => q.join(' ')).join('L')}Z"/><circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="5"/>`;
+  return s;
+}
+function profiel(r) {
+  const n = 120, L = r.cum.at(-1), z = hoogtes(r, n);
   const laag = Math.min(...z), hoog = Math.max(laag + 50, ...z), y = v => (39 - 36 * (v - laag) / (hoog - laag)).toFixed(1);
   const vlak = (a, b) => `M${a} 40` + z.slice(a, b + 1).map((v, i) => `L${a + i} ${y(v)}`).join('') + `L${b} 40Z`;
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', `0 0 ${n} 40`); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('class', 'profiel'); s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = `<path class="grond" d="${vlak(0, n)}"/>` + r.klimmen.map(k => { const a = Math.min(n - 1, Math.floor(k.km / L * n)); return `<path class="steil" d="${vlak(a, Math.min(n, Math.max(a + 1, Math.ceil((k.km + KLIMMEN[k.nr].lengte / 1000) / L * n))))}"/>`; }).join('');
+  s.innerHTML = `<path class="hoogte" d="${vlak(0, n)}"/>` + r.klimmen.map(k => { const a = Math.min(n - 1, Math.floor(k.km / L * n)); return `<path class="steil" d="${vlak(a, Math.min(n, Math.max(a + 1, Math.ceil((k.km + KLIMMEN[k.nr].lengte / 1000) / L * n))))}"/>`; }).join('');
   return s;
 }
 
@@ -1956,7 +2146,7 @@ function planVoorstel(rit) {
   if (doel.hidden) return stopVoorstel();
   const km = Math.max(10, rond(rit.v * duur)), w = gemWind(rit), max = maxNu(km), profiel = $('#profiel').value;
   const klim = !!fietsTraining(gekozenDag).klim;   // alleen korte, zware blokken zoeken klimmen op
-  const sleutel = JSON.stringify(['vloeiend', klim ? 'klim' : 'vlak', km, startpunt.map(x => +x.toFixed(4)), profiel, max, w.kmu < 6 ? -1 : Math.round(w.uit / 45) % 8]);
+  const sleutel = JSON.stringify(['Kasteeldreef', klim ? 'klim' : 'vlak', km, startpunt.map(x => +x.toFixed(4)), profiel, max, w.kmu < 6 ? -1 : Math.round(w.uit / 45) % 8]);
   if (sleutel !== voorstel.sleutel) {
     stopVoorstel();
     const oud = bewaardeVoorstellen().find(v => v.sleutel === sleutel);
@@ -1988,6 +2178,7 @@ async function zoekVoorstel(nr, dit, vraag) {
   dit.bezig = false; toonVoorstel();
 }
 function toonVoorstel() {
+  zetHeuvels();
   const v = voorstel, focus = [...$('#voorstellen').querySelectorAll('.keuze')].indexOf(document.activeElement);
   $('#voorstellen').replaceChildren(
     el('h2', {}, 'Routes voor deze rit'),
@@ -2002,10 +2193,10 @@ function toonVoorstel() {
   if (focus >= 0) $('#voorstellen').querySelectorAll('.keuze')[focus]?.focus();
 }
 function keuzeKnop(r, i, extra) {
-  const L = r.cum.at(-1), water = Object.values(r.water).reduce((a, b) => a + b, 0);
+  const L = r.cum.at(-1), water = waterKm(r), snel = r.water[SNEL] ?? 0;
   return el('button', { type: 'button', class: 'keuze', ...extra },
-    el('b', {}, r.titel), el('span', { class: 'maat' }, `${rond(L)} km, ${rond(r.stijging)} m klimmen`), profiel(r),
-    el('span', { class: 'sub' }, `${rond(100 * (1 - r.druk / L))}% rustige wegen${water >= 1 ? `, ${rond(water)} km langs het water` : ''}`));
+    miniLus(r), el('span', {}, el('b', {}, r.titel), el('span', { class: 'maat' }, `${rond(L)} km, ${rond(r.stijging)} m klimmen`),
+      el('span', { class: 'sub' }, `${rond(100 * (1 - r.druk / L))}% rustige wegen${water >= 1 ? `, ${rond(water)} km langs het water` : ''}${snel >= 1 ? `, ${rond(snel)} km fietssnelweg` : ''}`)), profiel(r));
 }
 
 async function maakRoutes() {
@@ -2073,7 +2264,7 @@ function windTekst(x) {
   return r < 2 ? 'Zijwind' : `${r} km/u ${x > 0 ? 'tegen' : 'mee'}`;
 }
 function toonRoute() {
-  const km = route.cum.at(-1), min = rond(km / route.v * 60), dek = route.dek, w = route.wind, water = Object.values(route.water).reduce((a, b) => a + b, 0);
+  const km = route.cum.at(-1), min = rond(km / route.v * 60), dek = route.dek, w = route.wind, water = waterKm(route);
   const feit = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
   const tips = [];
   if (Math.abs(km - route.gevraagd) / route.gevraagd > 0.12) tips.push(`Dichter bij ${route.gevraagd} km lukte niet voor deze route.`);
@@ -2090,7 +2281,7 @@ function toonRoute() {
     ...(tips.length ? [el('ul', { class: 'notes' }, tips.map(t => el('li', {}, t)))] : []),
     el('details', {}, el('summary', {}, 'Wind en wegdek'),
       el('p', {}, `Wind in de eerste helft: ${windTekst(tegenwind(route, 0, km / 2, w.kmu, w.uit)).toLowerCase()}. In de tweede helft: ${windTekst(tegenwind(route, km / 2, km + 1, w.kmu, w.uit)).toLowerCase()}.`),
-      el('p', {}, `Langs het water: ${komma(water)} km. Kasseien: ${komma(dek.kassei)} km. Onverhard: ${komma(dek.onverhard)} km. De tijd is berekend met ${route.v} km/u.`)));
+      el('p', {}, `Langs het water: ${komma(water)} km. Fietssnelweg F25: ${komma(route.water[SNEL] ?? 0)} km. Kasseien: ${komma(dek.kassei)} km. Onverhard: ${komma(dek.onverhard)} km. De tijd is berekend met ${route.v} km/u.`)));
 }
 function downloadGpx() {
   const url = URL.createObjectURL(new Blob([maakGpx(route, route.naam)], { type: 'application/gpx+xml' }));
@@ -2106,11 +2297,46 @@ $('#perkm').addEventListener('input', () => { toonSliders(); store.set('fiets.pe
 document.querySelectorAll('.wissel button').forEach(b => b.addEventListener('click', () => { eenheid = b.dataset.eenheid; store.set('fiets.eenheid', eenheid); toonSliders(); }));
 $('#balken').addEventListener('click', e => { const k = e.target.closest('[data-km]'); if (k) { $('#km').value = k.dataset.km; kmZelf = true; toonSliders(); } });
 $('#profiel').addEventListener('change', e => store.set('fiets.wegen', e.target.value));
-$('#thuis').addEventListener('click', () => zetStart(THUIS));
-$('#hier').addEventListener('click', () => {
-  if (!navigator.geolocation) { meld(['Je browser kan je locatie niet geven. Versleep de speld.']); return; }
-  navigator.geolocation.getCurrentPosition(p => zetStart([p.coords.longitude, p.coords.latitude]),
-    () => meld(['Ik kreeg je locatie niet. Geef toestemming in je browser of versleep de speld.']), { enableHighAccuracy: true, timeout: 15000 });
+$('#thuis').addEventListener('click', () => zetStart(thuisPunt()));
+function vraagLocatie(ok, fout) {
+  if (!navigator.geolocation) { fout('Je browser kan je locatie niet geven.'); return; }
+  navigator.geolocation.getCurrentPosition(p => ok([p.coords.longitude, p.coords.latitude]), () => fout('Ik kreeg je locatie niet. Geef toestemming in je browser.'), { enableHighAccuracy: true, timeout: 15000 });
+}
+$('#hier').addEventListener('click', () => vraagLocatie(zetStart, t => meld([`${t} Je kan ook de speld verslepen.`])));
+
+/* ---------- Vertrekplaats kiezen ---------- */
+const plaatsDlg = $('#plaatsdlg'), plaatsForm = $('#plaatsform');
+let zoekNr = 0;
+function vraagPlaats() { zoekNr++; plaatsForm.reset(); $('#plaatsuit').replaceChildren(); $('#plaatsdicht').textContent = thuis ? 'Annuleren' : 'Later'; plaatsDlg.showModal(); }
+function kiesPlaats(naam, p) {
+  thuis = { naam, p };
+  const ok = store.set('fiets.thuis', thuis);
+  plaatsDlg.close(); zetStart(p); if (uren.length) toonResultaat();
+  if (opgehaald && !verhuisd(weerPlaats ?? p)) $('#status').textContent = `${plaatsNaam()}. Weer van ${klok(opgehaald)}.`;
+  toast(ok ? `Je vertrekt nu vanaf: ${naam}.` : 'Je browser kan dit niet bewaren. Volgende keer moet je opnieuw kiezen.');
+}
+const plaatsMelding = t => $('#plaatsuit').replaceChildren(el('p', {}, t));
+$('#plaats').addEventListener('click', vraagPlaats);
+$('#plaatsdicht').addEventListener('click', () => plaatsDlg.close());
+$('#plaatshier').addEventListener('click', () => { const nr = ++zoekNr; plaatsMelding('Ik zoek je locatie.'); vraagLocatie(p => { if (nr === zoekNr && plaatsDlg.open) kiesPlaats('Mijn locatie', p); }, t => { if (nr === zoekNr) plaatsMelding(`${t} Je kan ook je gemeente zoeken.`); }); });
+plaatsForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = plaatsForm.elements.q.value.trim(), nr = ++zoekNr;
+  if (q.length < 2) { plaatsMelding('Vul de naam van je gemeente in.'); plaatsForm.elements.q.focus(); return; }
+  plaatsMelding('Ik zoek.');
+  try {
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({ name: q, count: 20, language: 'nl', format: 'json' }), { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const lijst = ((await r.json()).results ?? []).filter(x => typeof x.name === 'string' && isPunt([x.longitude, x.latitude]));
+    if (nr !== zoekNr) return;
+    const buren = lijst.filter(x => ['BE', 'NL', 'LU'].includes(x.country_code));   // andere landen alleen als hier niets past
+    if (!lijst.length) { plaatsMelding(`Ik vind "${q}" niet. Controleer de spelling of probeer een gemeente in de buurt.`); return; }
+    $('#plaatsuit').replaceChildren(...(buren.length ? buren : lijst).slice(0, 5).map(x => el('button', { type: 'button', class: 'btn', onclick: () => kiesPlaats(x.name, [x.longitude, x.latitude]) },
+      x.name, el('small', {}, [x.admin2 || x.admin1, x.country].filter(Boolean).join(', ')))));
+  } catch (fout) {
+    console.warn(fout);
+    if (nr === zoekNr) plaatsMelding('Zoeken lukte niet. Controleer je internetverbinding en probeer opnieuw.');
+  }
 });
 
 /* ---------- Start ---------- */
@@ -2126,6 +2352,7 @@ function toonDeel(naam) {
   if (naam === 'training') toonSchema();
   if (naam === 'route') openRoute();
 }
+document.querySelectorAll('nav button').forEach(b => b.prepend(icoon(b.dataset.view === 'kast' ? 'Bovenlichaam' : b.dataset.view)));
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => toonDeel(b.dataset.view)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && opgehaald && Date.now() - opgehaald > 36e5) laad(); });
 toonKast();
@@ -2133,6 +2360,7 @@ ritten = schoonRitten(store.get('fiets.ritten', []));
 toonGarmin();
 toonSchema();
 laad();
+if (!thuis) vraagPlaats();
 </script>
 </body>
 </html>
