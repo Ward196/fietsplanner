@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Alleen dit script (via zijn hash) en Leaflet mogen draaien. Script aangepast? Dan moet de sha256-hash hieronder ook nieuw. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KZcoCqQ3KbRXv9pv256bYHJ4M7gPcJwr8h8eji3/SS0=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vBPxrgSvZdZ1zKzsZo3QZZKWz2ypCNJuLr168CTLhz4=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -226,6 +226,9 @@ dialog small { font-weight: 400; color: var(--muted); }
 #overzicht .nu p { color: var(--ink); font-weight: 650; }
 #training details ol { margin: 0 0 12px; padding-left: 1.3em; max-width: 68ch; }
 #training details li { margin-bottom: 6px; }
+#training .garminrit { display: grid; padding: 8px 0; margin: 0; border-top: 1px solid var(--line); }
+.garminrit .kalm { color: var(--blue-ink); font-weight: 600; }
+.garminrit .stevig { font-weight: 600; }
 .day:focus-visible { outline-offset: -3px; }
 #kaart .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 .sleutel span::before { outline: 1px solid #fff; }
@@ -304,7 +307,7 @@ dialog small { font-weight: 400; color: var(--muted); }
         <div class="cijfers">
           <label>FTP in watt <input type="number" inputmode="numeric" id="ftp" min="80" max="500"></label>
           <label>Doel-FTP in watt <input type="number" inputmode="numeric" id="doel" min="80" max="500"></label>
-          <label>Hartslaggrens bij lopen <input type="number" inputmode="numeric" id="pols" min="90" max="220"></label>
+          <label>Hartslaggrens voor rustig <input type="number" inputmode="numeric" id="pols" min="90" max="220"></label>
         </div>
         <p id="cijferuit" role="status"></p>
         <label>Laatste examendag <small>Laat leeg als je geen examens hebt. Tot dan krijg je korte ritten.</small> <input type="date" id="examens"></label>
@@ -996,7 +999,7 @@ function dagRij(d, vandaag, plan, garmin, teDoen) {
   const kop = el('h3', {}, d === vandaag ? 'Vandaag' : hoofdletter(dag), ' ', el('span', {}, datumTekst(d, { day: 'numeric', month: 'short' })));
   const rij = (soort, ...kids) => el('li', { class: `dagrij ${soort}`, 'data-dag': d }, kop, el('div', {}, kids));
   const knop = (tekst, onclick) => el('button', { type: 'button', class: 'kaal', 'aria-label': `${tekst}, ${dag}`, onclick }, tekst);
-  if (id || garmin.includes(d)) return rij('', el('p', { class: 'naam' }, `${id ? NAMEN[id] : 'Rit uit Garmin'}: gedaan`), id && el('div', { class: 'knoppen' }, knop('Toch niet gedaan', () => vink(d, null))));
+  if (id || garmin.includes(d)) return rij('', el('p', { class: 'naam' }, `${id ? NAMEN[id] : 'Rit uit Garmin'}: gedaan`), ritVan(d) && el('p', { class: 'sub' }, ritTekst(d, id)), id && el('div', { class: 'knoppen' }, knop('Toch niet gedaan', () => vink(d, null))));
   if (d === examens) return rij('rust', el('p', {}, 'Examendag'));
   if (t) return rij('', el('p', { class: 'naam' }, t.titel),
     el('p', i >= 0 ? { class: 'moment' } : { class: 'sub' }, i >= 0 ? `${besteZin(uren[i].uur, t)}.` : zon[d] ? 'Geen veilig moment met genoeg daglicht.' : 'Het beste uur komt hier zodra het weer bekend is.'),
@@ -1050,7 +1053,7 @@ for (const n of Object.keys(CIJFERS)) {
     const x = schoonCijfers({ ...cijfers, [n]: e.target.value === '' ? null : +e.target.value });
     if (e.target.value !== '' && x[n] === null) { e.target.value = cijfers[n] ?? ''; return toast(`Vul een getal in van ${CIJFERS[n][0]} tot ${CIJFERS[n][1]}.`); }
     cijfers = x; if (!store.set('fiets.cijfers', cijfers)) toast('Je browser kan dit niet bewaren.');
-    ververs();
+    ververs(); toonGarmin();
   });
 }
 
@@ -1083,29 +1086,57 @@ function leesRitten(tekst) {
   const [kop, ...rijen] = leesCsv(tekst.replace(/^\uFEFF/, ''));
   const kolom = re => (kop ?? []).findIndex(k => re.test(k.trim()));
   const type = kolom(/^(activity type|activiteit\s?s?type|(type|soort) activiteit)/i), datum = kolom(/^(date|datum)/i), afstand = kolom(/^(distance|afstand)/i),
-    stijging = kolom(/^((total )?ascent|elev(ation)? gain|tota(al|le) (stijging|beklimming|klim|gestegen)|stijging)/i);
+    hartslag = kolom(/^(avg\.? hr|average heart rate|gem(\.|iddelde)?\s?(hs|hartslag))/i), np = kolom(/^(normalized power|genormaliseerd vermogen)/i),
+    vermogen = kolom(/^(avg\.? power|gem(\.|iddelde)?\s?vermogen)/i), stijging = kolom(/^((total )?ascent|elev(ation)? gain|tota(al|le) (stijging|beklimming|klim|gestegen)|stijging)/i);
   if (type < 0 || datum < 0 || afstand < 0) throw new Error('kolommen');
   return rijen.filter(r => /cycl|bik|fiets|wiel|mtb|bmx|veldrij/i.test(r[type] ?? '') && !/motor|atv/i.test(r[type])).map(r => {
     const d = r[datum] ?? '', uur = (d.match(/\b(\d{1,2}:\d{2})/)?.[1] ?? '0:00').padStart(5, '0');
     const m = d.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), e = d.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
     let [j, ma, dg] = m ? m.slice(1) : e ? [e[3], e[2], e[1]] : ['', '', ''];
     if (+ma > 12) [ma, dg] = [dg, ma];   // Amerikaanse volgorde
-    return { t: `${j}-${ma.padStart(2, '0')}-${dg.padStart(2, '0')}T${uur}`, km: leesGetal(r[afstand]), hm: stijging < 0 ? 0 : leesGetal(r[stijging]) };
+    return { t: `${j}-${ma.padStart(2, '0')}-${dg.padStart(2, '0')}T${uur}`, km: leesGetal(r[afstand]), hm: stijging < 0 ? 0 : leesGetal(r[stijging]), hs: leesGetal(r[hartslag]), w: leesGetal(r[np]) || leesGetal(r[vermogen]) };
   });
 }
-const schoonRitten = (rij, vandaag = nuBrussel().slice(0, 10)) => [...new Map((Array.isArray(rij) ? rij : [])
+const schoonRitten = (rij, vandaag = nuBrussel().slice(0, 10)) => [...(Array.isArray(rij) ? rij : [])
   .filter(r => r && typeof r.t === 'string' && /T([01]\d|2[0-3]):[0-5]\d$/.test(r.t) && isDatum(r.t.slice(0, -6)) && r.t.slice(0, 10) <= vandaag
     && Number.isFinite(r.km) && Number.isFinite(r.hm) && r.km > 0 && r.km < 1000 && r.hm >= 0 && r.hm < 20000)
-  .map(r => [r.t, { t: r.t, km: +r.km, hm: +r.hm }])).values()].sort((a, b) => a.t < b.t ? 1 : -1).slice(0, 5000);
+  .map(r => [r.t, { t: r.t, km: +r.km, hm: +r.hm, hs: r.hs >= 40 && r.hs <= 230 ? rond(r.hs) : null, w: r.w >= 20 && r.w <= 1000 ? rond(r.w) : null }])
+  .reduce((m, [t, r]) => m.set(t, { ...r, hs: r.hs ?? m.get(t)?.hs ?? null, w: r.w ?? m.get(t)?.w ?? null }), new Map()).values()].sort((a, b) => a.t < b.t ? 1 : -1).slice(0, 5000);
+// Was een rit rustig? Watts (genormaliseerd) tegenover 75% van je FTP, en je hartslag tegenover je eigen grens. null = niet te zeggen.
+function oordeel({ w, hs }) {
+  const grens = cijfers.ftp ? rond(cijfers.ftp * 0.75) : null, watts = grens && w ? w > grens : null, slag = cijfers.pols && hs ? hs > cijfers.pols : null;
+  if (watts === null && slag === null) return null;
+  const te = [watts && `${w} W, je grens is ${grens} W`, slag && `hartslag ${hs}, je grens is ${cijfers.pols}`].filter(Boolean);
+  return { rustig: !te.length, watts, slag, te };
+}
+function oordeelRegel(r) {
+  const o = oordeel(r);
+  return o && el('span', { class: o.rustig ? 'kalm' : 'stevig' }, o.rustig ? 'Rustig' : o.watts === false && o.slag ? 'Watts rustig, hartslag hoog' : 'Stevig');
+}
+const gemeten = r => [r.w && `${r.w} W`, r.hs && `hartslag ${r.hs}`].filter(Boolean).join(', ');
+// De langste rit van een dag telt.
+const ritVan = d => ritten.filter(r => r.t.startsWith(d)).reduce((a, b) => !a || b.km > a.km ? b : a, null);
+function ritTekst(d, id) {
+  const r = ritVan(d), o = r && oordeel(r);
+  if (!r) return '';
+  const feiten = [`${komma(r.km)} km`, gemeten(r)].filter(Boolean).join(', ');
+  if (!o) return `${feiten}.`;
+  if (['rustig', 'rustig2', 'lang'].includes(id)) return o.rustig ? `${feiten}. Echt rustig, precies de bedoeling.` : `Te stevig voor een rustige rit: ${opsomming(o.te)}. Rij de volgende trager.`;
+  return `${feiten}. ${o.rustig ? 'Rustig' : 'Stevig'} gereden.`;
+}
 function toonGarmin(fout) {
+  const beoordeeld = ritten.map(oordeel).filter(Boolean).slice(0, 10), kaal = ritten.length && ritten.every(r => !r.w && !r.hs);
   const grens = plusDagen(nuBrussel().slice(0, 10), -28), recent = ritten.filter(r => r.t.slice(0, 10) > grens), som = f => recent.reduce((s, r) => s + r[f], 0);
+  const zin = beoordeeld.length > 1 ? `Van je laatste ${beoordeeld.length} ritten met watts of hartslag ${beoordeeld.filter(o => o.rustig).length === 1 ? 'was' : 'waren'} er ${beoordeeld.filter(o => o.rustig).length || 'geen enkele'} rustig.`
+      : kaal ? 'Laad je bestand opnieuw in om te zien of je ritten rustig waren.' : !cijfers.ftp && !cijfers.pols ? 'Vul bij "Mijn cijfers en examens" je FTP of hartslaggrens in om te zien of je ritten rustig waren.' : '';
   $('#garminuit').replaceChildren(...(fout ? [el('p', {}, fout)] : []), ...(ritten.length ? [
     el('p', {}, `${ritten.length} ${ritten.length === 1 ? 'rit' : 'ritten'} bewaard. Laatste 4 weken: ${recent.length} ${recent.length === 1 ? 'rit' : 'ritten'}, ${rond(som('km'))} km en ${rond(som('hm'))} m klimmen.`),
-    el('ul', {}, ritten.slice(0, 5).map(r => el('li', {}, `${hoofdletter(datumTekst(r.t.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long', year: r.t.slice(0, 4) === nuBrussel().slice(0, 4) ? undefined : 'numeric' }))}: ${komma(r.km)} km, ${rond(r.hm)} m klimmen`))),
+    zin && el('p', {}, zin),
+    el('ul', {}, ritten.slice(0, 10).map(r => el('li', { class: 'garminrit' }, el('b', {}, `${hoofdletter(datumTekst(r.t.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long', year: r.t.slice(0, 4) === nuBrussel().slice(0, 4) ? undefined : 'numeric' }))}`), el('span', {}, `${komma(r.km)} km, ${rond(r.hm)} m klimmen${gemeten(r) ? `, ${gemeten(r)}` : ''}`), oordeelRegel(r)))),
     el('button', { type: 'button', class: 'btn', onclick: () => {
       const oud = ritten; zetRitten([]);
       toast('Je ritten zijn gewist.', 'Terugzetten', () => zetRitten(oud));
-    } }, 'Ritten wissen')] : []));
+    } }, 'Ritten wissen')].filter(Boolean) : []));
 }
 function zetRitten(rij, fout) {
   ritten = schoonRitten(rij);
