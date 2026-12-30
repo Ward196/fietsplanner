@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Alleen dit script (via zijn hash) en Leaflet mogen draaien. Script aangepast? Dan moet de sha256-hash hieronder ook nieuw. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T85fP2KRkWYmXnZ9PBywScGozYq9aXmfjl6TBuCwcwY=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KZcoCqQ3KbRXv9pv256bYHJ4M7gPcJwr8h8eji3/SS0=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; style-src 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com/leaflet@1.9.4/dist/images/; connect-src https://api.open-meteo.com https://brouter.de; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -95,6 +95,8 @@ select, input, textarea { background: var(--surface); border: 1px solid var(--mu
 .sign.no > div { background: #fff; color: #11212c; border-color: #fff; }
 .sign.no h2 { color: #a8121b; }
 .sign .btn { margin-top: 16px; background: #fff; color: #11212c; border-color: #51626e; }
+.sign .knoppen { margin-top: 16px; }
+.sign .knoppen .btn { margin-top: 0; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 20px; margin: 20px 0 0; }
 .facts dt { font-size: .85rem; }
 .facts dd { margin: 0; font: 600 1.5rem/1.2 var(--sign); font-variant-numeric: tabular-nums; }
@@ -207,6 +209,23 @@ dialog small { font-weight: 400; color: var(--muted); }
 .schema label { display: grid; gap: 4px; font-weight: 600; margin: 14px 0; max-width: 420px; }
 .schema ul { margin: 0 0 12px; padding: 0; list-style: none; }
 .schema small { font-weight: 400; color: var(--muted); }
+/* Trainingsplan */
+#training > h2, #weken h2 { font-size: 1.5rem; }
+#weken section { margin-top: 32px; }
+#weken .fase { color: var(--muted); }
+.dagrij { display: grid; grid-template-columns: 104px 1fr; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.dagrij:first-child { margin-top: 10px; }
+.dagrij h3 { font: 400 .95rem/1.6 var(--body); color: var(--muted); }
+.dagrij .naam { font-weight: 650; }
+.dagrij .moment { font-weight: 600; color: var(--blue-ink); }
+.dagrij .sub, .dagrij.rust p { color: var(--muted); }
+.dagrij .knoppen { gap: 0 20px; }
+.dagrij .kaal { padding: 0; }
+.cijfers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
+.cijfers label { align-content: end; }
+#overzicht .nu p { color: var(--ink); font-weight: 650; }
+#training details ol { margin: 0 0 12px; padding-left: 1.3em; max-width: 68ch; }
+#training details li { margin-bottom: 6px; }
 .day:focus-visible { outline-offset: -3px; }
 #kaart .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 .sleutel span::before { outline: 1px solid #fff; }
@@ -231,7 +250,8 @@ dialog small { font-weight: 400; color: var(--muted); }
   nav { gap: 8px; }
   .facts { grid-template-columns: 1fr 1fr; }
   .zone { grid-template-columns: 92px 1fr; }
-  .routeform, #keuzes { grid-template-columns: 1fr; }
+  .routeform, #keuzes, .cijfers { grid-template-columns: 1fr; }
+  .dagrij { grid-template-columns: 92px 1fr; }
   #klimlijst { grid-template-columns: 1fr 1fr; }
 }
 </style>
@@ -243,8 +263,9 @@ dialog small { font-weight: 400; color: var(--muted); }
     <p id="status" role="status">Betekom. Weer wordt opgehaald.</p>
     <nav aria-label="Onderdelen">
       <button type="button" data-view="rit" aria-current="page">Rit</button>
+      <button type="button" data-view="training">Training</button>
       <button type="button" data-view="route">Route</button>
-      <button type="button" data-view="kast">Mijn kleren</button>
+      <button type="button" data-view="kast">Kleren</button>
     </nav>
   </header>
 
@@ -271,15 +292,37 @@ dialog small { font-weight: 400; color: var(--muted); }
           <div id="voorstellen" class="voorstellen" hidden></div>
         </div>
         <div id="uitleg"></div>
-        <details class="schema">
-          <summary>Mijn schema en Garmin-ritten</summary>
-          <label>Laatste examendag <small>Laat leeg als je geen examens hebt.</small> <input type="date" id="examens"></label>
-          <p>Tijdens je examens krijg je 2 korte ritten per week, anders 3: blokken, rustig en lang.</p>
-          <label>Ritten uit Garmin Connect <small>Een csv-bestand van je activiteitenlijst. Het blijft op dit toestel.</small>
-            <input type="file" id="garmin" accept=".csv,text/csv"></label>
-          <div id="garminuit" role="status"></div>
-        </details>
       </div>
+    </section>
+
+    <section id="training" aria-label="Trainingsplan" hidden>
+      <div id="volgende"></div>
+      <div id="weken"></div>
+      <details class="schema" id="cijferblok">
+        <summary>Mijn cijfers en examens</summary>
+        <p>Deze cijfers blijven op dit toestel. Nieuwe FTP na een test? Vul hem hier in, dan passen alle watts zich aan.</p>
+        <div class="cijfers">
+          <label>FTP in watt <input type="number" inputmode="numeric" id="ftp" min="80" max="500"></label>
+          <label>Doel-FTP in watt <input type="number" inputmode="numeric" id="doel" min="80" max="500"></label>
+          <label>Hartslaggrens bij lopen <input type="number" inputmode="numeric" id="pols" min="90" max="220"></label>
+        </div>
+        <p id="cijferuit" role="status"></p>
+        <label>Laatste examendag <small>Laat leeg als je geen examens hebt. Tot dan krijg je korte ritten.</small> <input type="date" id="examens"></label>
+      </details>
+      <details class="schema">
+        <summary>Alle 12 weken</summary>
+        <div id="overzicht"></div>
+      </details>
+      <details class="schema">
+        <summary>Regels</summary>
+        <ol id="regels"></ol>
+      </details>
+      <details class="schema">
+        <summary>Garmin-ritten</summary>
+        <label>Ritten uit Garmin Connect <small>Een csv-bestand van je activiteitenlijst. Het blijft op dit toestel.</small>
+          <input type="file" id="garmin" accept=".csv,text/csv"></label>
+        <div id="garminuit" role="status"></div>
+      </details>
     </section>
 
     <section id="route" aria-label="Route maken" hidden>
@@ -694,38 +737,85 @@ if (!isDatum(examens)) examens = '';
 const plusDagen = (d, n) => new Date(Date.parse(d + 'T00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const weekdag = d => (new Date(d + 'T00:00Z').getUTCDay() + 6) % 7;   // 0 = maandag
 const maandag = d => plusDagen(d, -weekdag(d));
-const RUST = { kort: 'Rustdag', titel: 'Rustdag', tekst: 'Op deze dag staat er geen training in je schema. Toch zin? Rij dan 1 uur rustig.', duur: 1 };
+const RUST = { rust: true, kort: 'Rustdag', titel: 'Rustdag', tekst: 'Op deze dag staat er geen training in je schema. Toch zin? Rij dan 1 uur rustig.', duur: 1 };
 
-// Verdeelt de trainingen van een week over de dagen. Kan het op de gewone dag niet, dan schuift de training naar een andere dag.
+// Persoonlijke cijfers staan alleen in deze browser, nooit in de code.
+const CIJFERS = { ftp: [80, 500], doel: [80, 500], pols: [90, 220] };
+const schoonCijfers = x => Object.fromEntries(Object.entries(CIJFERS).map(([n, [a, b]]) => [n, Number.isFinite(x?.[n]) && x[n] >= a && x[n] <= b ? Math.round(x[n]) : null]));
+let cijfers = schoonCijfers(store.get('fiets.cijfers', null));
+const watt = (a, b) => cijfers.ftp ? `${Math.round(cijfers.ftp * a / 5) * 5} tot ${Math.round(cijfers.ftp * b / 5) * 5} W` : `${rond(a * 100)} tot ${rond(b * 100)}% van je FTP`;
+const kalm = () => cijfers.ftp ? `Blijf onder ${rond(cijfers.ftp * 0.75)} W, zo rustig dat je nog vlot kan praten.` : 'Rij zo rustig dat je nog vlot kan praten.';
+
+// Aangevinkte trainingen: datum en welke training van die week het was.
+const NAMEN = { zwaar: 'Zware rit', test: 'FTP-test', rustig: 'Rustige rit', rustig2: 'Rustige rit', lang: 'Lange rit', loop: 'Lopen' };
+let gedaan = store.get('fiets.gedaan', {});
+gedaan = Object.fromEntries(Object.entries(Object(gedaan)).filter(([d, id]) => isDatum(d) && typeof id === 'string' && Object.hasOwn(NAMEN, id)).sort().slice(-400));
+
+const FEBRUARI = '2027-02-01', TESTWEEK = '2027-03-01';   // vanaf dan 2 ritten per week, en dan 3 met de 12 weken erachter
+// De zware rit van elke week: [aantal, minuten, van, tot, rust, duur van de rit]. Week 4, 8 en 12 zijn licht.
+const BLOKKEN = {
+  1: [3, 10, 0.933, 0.981, '5', 1], 2: [3, 12, 0.933, 0.981, '5', 1.5], 3: [3, 15, 0.933, 0.981, '5', 1.5],
+  5: [5, 3, 1.077, 1.172, '3 tot 4', 1], 6: [5, 3.5, 1.077, 1.172, '3 tot 4', 1], 7: [5, 4, 1.077, 1.172, '3 tot 4', 1],
+  9: [2, 20, 0.95, 1, '5', 1.5], 10: [3, 15, 0.95, 1, '5', 1.5], 11: [3, 20, 0.95, 1, '5', 1.5]
+};
+const LANG = [1.5, 1.5, 2, 2.5, 1.5, 2, 2.5, 3, 1.5, 2.5, 3, 3, 1.5];   // lange rit in de testweek en week 1 tot 12
+const blokTekst = ([n, min, a, b]) => `${n} x ${komma(min)} min op ${watt(a, b)}`;
+
+// Wat er in de week van maandag ma op het programma staat, met per training de dagen waarop ze mag vallen, beste eerst.
+function weekLijst(ma) {
+  const rustig = (id, d, dagen, extra = '') => ({ id, kort: 'Rustig', titel: `${duurTekst(d)} rustig`, tekst: extra + kalm(), duur: d, dagen });
+  const lang = d => ({ id: 'lang', kort: 'Lang', titel: `${duurTekst(d)}, je lange rit`, duur: d, dagen: [6, 5],
+    tekst: kalm() + (d > 1.5 ? ` Eet 40 tot 60 g koolhydraten per uur, samen ${40 * d} tot ${60 * d} g.` : '') });
+  const loop = (extra = '') => ({ id: 'loop', loop: true, kort: 'Lopen', titel: 'Samen lopen, 30\u00a0min', tekst: `${extra}20 min aan 7:00 per km, daarna 10 min aan 6:00 per km.`, duur: 0.5, dagen: [5, 6, 4] });
+  const test = dagen => ({ id: 'test', zwaar: true, kort: 'FTP-test', titel: 'FTP-test', duur: 1, dagen,
+    tekst: 'Warm 20 min op. Rij dan 20 min zo hard als je gelijkmatig kan volhouden. 95% van dat gemiddelde is je nieuwe FTP. Vul hem in bij Training.' });
+  if (ma <= examens || ma < FEBRUARI) return { naam: 'Korte weken: 1 of 2 ritten', min: 1,
+    lijst: [rustig('rustig', 0.75, [1, 2, 3, 4, 0]), rustig('rustig2', 1, [6, 5, 4], 'Als het past. '), loop('Als het past. ')] };
+  if (ma < TESTWEEK) return { naam: 'Opbouw: 2 ritten en lopen', lijst: [rustig('rustig', 1, [1, 2, 3, 4]), lang(1.5), loop()] };
+  const n = Math.round((Date.parse(ma) - Date.parse(TESTWEEK)) / 6048e5), week = n ? (n - 1) % 12 + 1 : 0, b = BLOKKEN[week];
+  if (!week) return { week, naam: 'Testweek: daarna beginnen je 12 weken', lijst: [test([1, 2, 3]), rustig('rustig', 0.75, [3, 4, 2]), lang(LANG[0]), loop()] };
+  if (!b) return { week, naam: `Week ${week} van 12: lichte week`,
+    lijst: week === 4 ? [rustig('rustig', 0.75, [1, 2]), rustig('rustig2', 0.75, [3, 4]), lang(LANG[week]), loop()]
+      : [rustig('rustig', 0.75, [1, 2, 0]), test([3, 4]), lang(LANG[week]), loop()] };
+  return { week, naam: `Week ${week} van 12`, lijst: [{ id: 'zwaar', zwaar: true, klim: week >= 5 && week <= 7, kort: 'Blokken', titel: `${duurTekst(b[5])} met blokken`, duur: b[5], dagen: [1, 2, 3, 4],
+    tekst: `${blokTekst(b)}, met ${b[4]} min rustig ertussen. Warm eerst 15 min op en rij de rest rustig. Doe de blokken op een stuk zonder wandelaars.` },
+    rustig('rustig', 1, [3, 4, 2]), lang(LANG[week]), loop()] };
+}
+// Dagen in deze week waarop al gereden is volgens Garmin, zonder dat er een rit is aangevinkt.
+const garminDagen = ma => [...new Set(ritten.map(r => r.t.slice(0, 10)))].filter(d => d >= ma && d < plusDagen(ma, 7) && (!gedaan[d] || gedaan[d] === 'loop'));
+// Welke trainingen van de week nog moeten. Een Garmin-rit zonder vinkje telt voor de eerste rit die nog openstaat.
+function nogTeDoen(ma) {
+  const klaar = Object.entries(gedaan).filter(([d]) => d >= ma && d < plusDagen(ma, 7)).map(([, id]) => id);
+  let los = garminDagen(ma).length;
+  return weekLijst(ma).lijst.filter(t => !klaar.includes(t.id) && (t.loop || los-- <= 0));
+}
+// Verdeelt de trainingen van een week over de dagen. Is een dag voorbij of kan het dan niet, dan schuift de training op.
 function weekplan(ma) {
-  const examen = ma <= examens, basis = examens ? plusDagen(maandag(examens), 7) : '2026-12-28';
-  const week = Math.round((Date.parse(ma) - Date.parse(basis)) / 6048e5), half = !examen && week % 4 === 3;
-  const blokken = d => ({ zwaar: true, kort: 'Blokken', titel: `${duurTekst(d)} met blokken`, tekst: '4 x 4 min stevig, met 3 min rustig ertussen. Doe de blokken op een stuk zonder wandelaars.', duur: d });
-  const rustig = d => ({ kort: 'Rustig', titel: `${duurTekst(d)} rustig`, tekst: 'Rij zo rustig dat je nog vlot kan praten.', duur: d });
-  const lang = d => ({ kort: 'Lang', titel: `${duurTekst(d)}, je lange rit`, tekst: 'Rustig tempo. Neem genoeg eten en drinken mee.', duur: d });
-  // Per training de dagen waarop ze mag vallen, beste eerst.
-  const lijst = examen ? [[blokken(0.75), [2, 1, 3, 4, 0]], [rustig(1.5), [5, 6, 4, 3]]]
-    : half ? [[rustig(0.75), [2, 1, 3]], [rustig(0.75), [4, 3, 5]], [rustig(1), [6, 5]]]
-      : [[blokken(1), [2, 1, 3]], [rustig(1.5), [4, 3, 5]], [lang(2.5), [6, 5]]];
-  const vandaag = nuBrussel().slice(0, 10), bekend = new Set(uren.map(u => u.datum)), plan = {};
-  const gereden = new Set(ritten.map(r => r.t.slice(0, 10)).filter(d => d >= ma && d <= vandaag));
-  lijst.forEach(([t, dagen], nr) => {
-    for (const n of dagen) {
-      const d = plusDagen(ma, n);
-      if (plan[d] || d === examens || (t.zwaar && plusDagen(d, 1) === examens) || gereden.has(d) || (d < vandaag && n !== dagen[0])) continue;
-      if (d >= vandaag && bekend.has(d) && besteMoment(d, t.duur) < 0) continue;
-      if (gereden.size > nr) return;   // deze training heb je al gereden, volgens je Garmin-lijst
-      plan[d] = { ...t, tekst: half ? `Herstelweek, ongeveer de helft van normaal. ${t.tekst}` : t.tekst };
-      return;
-    }
-  });
+  const vandaag = nuBrussel().slice(0, 10), bekend = new Set(uren.map(u => u.datum)), garmin = garminDagen(ma), plan = {};
+  for (const t of nogTeDoen(ma)) for (const n of t.dagen) {
+    const d = plusDagen(ma, n);
+    if (d < vandaag || plan[d] || gedaan[d] || garmin.includes(d) || d === examens || (t.zwaar && plusDagen(d, 1) === examens)) continue;
+    if (bekend.has(d) && besteMoment(d, t.duur) < 0) continue;
+    plan[d] = t;
+    break;
+  }
   return plan;
 }
-const training = d => d === examens ? { ...RUST, kort: 'Examen', titel: 'Examendag', tekst: 'Geen training op je examendag. Succes!' } : weekplan(maandag(d))[d] ?? RUST;
+const training = d => d === examens ? { ...RUST, kort: 'Examen', titel: 'Examendag', tekst: 'Geen training op je examendag. Succes!' }
+  : gedaan[d] || garminDagen(maandag(d)).includes(d) ? { ...RUST, kort: 'Gedaan', titel: 'Training gedaan', tekst: 'Je training van deze dag zit erop. Toch nog zin? Rij dan 1 uur rustig.' } : weekplan(maandag(d))[d] ?? RUST;
+// Voor het tabblad Rit: op een loopdag stellen we een rustige rit voor.
+function fietsTraining(d) {
+  const t = training(d);
+  return t.loop ? { ...RUST, kort: 'Lopen', titel: 'Loopdag', tekst: 'Op deze dag staat lopen in je schema. Toch fietsen? Rij dan 1 uur rustig.' } : t;
+}
+const besteZin = (uur, t) => `Om ${uurTekst(uur)} is het beste moment ${t.loop ? 'om te lopen' : `voor een rit van ${duurTekst(t.duur)}`}`;
+function zichtTekst(d, uur, duur) {
+  return licht(d, uur, duur) > 0.99 ? 'helemaal bij daglicht' : uur < uurGetal(zon[d].op) ? 'je vertrekt nog in de schemering' : 'op het einde schemert het';
+}
 
 // Zet de dag op zijn voorstel: de training op het beste uur.
 function zetVoorstel(d) {
-  const t = training(d), i = besteMoment(d, t.duur);
+  const t = fietsTraining(d), i = besteMoment(d, t.duur);
   if (i < 0) return false;
   geenMoment = false; gekozenDag = d; start = uren[i].tijd; duur = t.duur; $('#dur').value = String(duur);
   return true;
@@ -737,14 +827,13 @@ function kiesStandaard() {
 }
 function toonTraining() {
   if (geenMoment) return '';
-  const t = training(gekozenDag), i = besteMoment(gekozenDag, t.duur), z = zon[gekozenDag];
-  if (i < 0) return el('div', { class: 'training' }, el('h2', {}, t === RUST ? RUST.titel : `Training: ${t.titel}`), el('p', {}, 'Er is op deze dag geen veilig moment met genoeg daglicht. Kies liever een andere dag.'));
-  const u = uren[i].uur, deel = licht(gekozenDag, u, t.duur);
-  const zicht = deel > 0.99 ? 'helemaal bij daglicht' : u < uurGetal(z.op) ? 'je vertrekt nog in de schemering' : 'op het einde schemert het';
+  const t = fietsTraining(gekozenDag), i = besteMoment(gekozenDag, t.duur);
+  if (i < 0) return el('div', { class: 'training' }, el('h2', {}, t.rust ? t.titel : `Training: ${t.titel}`), el('p', {}, 'Er is op deze dag geen veilig moment met genoeg daglicht. Kies liever een andere dag.'));
+  const u = uren[i].uur;
   const gekozen = start === uren[i].tijd && duur === t.duur;
   return el('div', { class: 'training' },
-    el('h2', {}, t.kort === 'Rustdag' || t.kort === 'Examen' ? t.titel : `Training: ${t.titel}`),
-    el('p', {}, `${t.tekst} Beste moment: ${uurTekst(u)} tot ${uurTekst(u + t.duur)}, ${zicht}.`),
+    el('h2', {}, t.rust ? t.titel : `Training: ${t.titel}`),
+    el('p', {}, `${besteZin(u, t)}, ${zichtTekst(gekozenDag, u, t.duur)}. ${t.tekst}`),
     !gekozen && el('button', { type: 'button', class: 'btn', onclick: () => { zetVoorstel(gekozenDag); toonUren(); toonResultaat(); } }, `Terug naar ${uurTekst(u)}, ${duurTekst(t.duur)}`));
 }
 
@@ -859,7 +948,7 @@ function gebruik(data, tijd) {
   opgehaald = tijd;
   if (!start || !uren.some(u => u.tijd === start) || start <= nuBrussel()) kiesStandaard();
   $('#message').hidden = true; $('#planner').hidden = false;
-  toonDagen(); toonUren(); toonResultaat();
+  toonDagen(); toonUren(); toonResultaat(); toonSchema();
   return true;
 }
 const klok = t => new Date(t).toLocaleString('nl-BE', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
@@ -880,6 +969,89 @@ async function laad() {
     if (ok) $('#status').textContent = `${PLAATS.naam}. Geen verbinding, dit is het weer van ${klok(oud.t)}.`;
     else toonFout();
   } finally { bezig = false; }
+}
+
+/* ---------- Trainingsplan tonen ---------- */
+function ververs() { if (uren.length) { toonDagen(); toonResultaat(); } toonSchema(); }
+function vink(d, id) {
+  if (id) gedaan[d] = id; else delete gedaan[d];
+  const ok = store.set('fiets.gedaan', gedaan);
+  ververs();
+  $(`#weken [data-dag="${d}"] button`)?.focus({ preventScroll: true });
+  if (!ok) toast('Je browser kan dit niet bewaren.');
+}
+// Van trainingsdag naar route: beste uur, juiste lengte en meteen zoeken.
+function routeVoorDag(d) {
+  if (zoekt) return toast('Ik zoek nog routes. Wacht even tot dat klaar is.');
+  if (!zetVoorstel(d)) return toast('Er is op deze dag geen veilig moment met genoeg daglicht meer.');
+  kmZelf = false; gekozenKlimmen.clear(); $('#klimuitleg').textContent = KLIMTEKST; metKlim = !!training(d).klim;
+  toonDagen(); toonUren(); toonResultaat(); wisRoute(); toonDeel('route');
+  if (voorstel.routes.length === 3) { routes = voorstel.routes; route = routes.reduce((a, b) => past(b, voorstel.km) < past(a, voorstel.km) - 0.03 ? b : a); toonRouteRit(); toonKeuzes(); toonRoute(); tekenRoutes(true); }
+  else maakRoutes();
+  $('#routemelding').scrollIntoView({ block: 'start' });
+}
+const weerKort = rit => `${rond(rit.temp)}°C, wind ${streek(rit.richting)} ${rond(rit.wind)} km/u, ${rit.regen < 0.1 ? 'droog' : `${komma(rit.regen)} mm regen`}`;
+function dagRij(d, vandaag, plan, garmin, teDoen) {
+  const t = plan[d], i = t ? besteMoment(d, t.duur) : -1, id = gedaan[d], dag = datumTekst(d, { weekday: 'long' });
+  const kop = el('h3', {}, d === vandaag ? 'Vandaag' : hoofdletter(dag), ' ', el('span', {}, datumTekst(d, { day: 'numeric', month: 'short' })));
+  const rij = (soort, ...kids) => el('li', { class: `dagrij ${soort}`, 'data-dag': d }, kop, el('div', {}, kids));
+  const knop = (tekst, onclick) => el('button', { type: 'button', class: 'kaal', 'aria-label': `${tekst}, ${dag}`, onclick }, tekst);
+  if (id || garmin.includes(d)) return rij('', el('p', { class: 'naam' }, `${id ? NAMEN[id] : 'Rit uit Garmin'}: gedaan`), id && el('div', { class: 'knoppen' }, knop('Toch niet gedaan', () => vink(d, null))));
+  if (d === examens) return rij('rust', el('p', {}, 'Examendag'));
+  if (t) return rij('', el('p', { class: 'naam' }, t.titel),
+    el('p', i >= 0 ? { class: 'moment' } : { class: 'sub' }, i >= 0 ? `${besteZin(uren[i].uur, t)}.` : zon[d] ? 'Geen veilig moment met genoeg daglicht.' : 'Het beste uur komt hier zodra het weer bekend is.'),
+    i >= 0 && el('p', { class: 'sub' }, `${hoofdletter(weerKort(maakRit(uren, i, t.duur)))}.`),
+    el('p', { class: 'sub' }, t.tekst),
+    el('div', { class: 'knoppen' }, i >= 0 && !t.loop && knop('Maak route', () => routeVoorDag(d)), d === vandaag && knop('Gedaan', () => vink(d, t.id))));
+  if (d >= vandaag) return rij('rust', el('p', {}, 'Rustdag'));
+  const gemist = teDoen.find(x => x.dagen[0] === weekdag(d)) ?? teDoen[0];
+  return rij('rust', el('p', {}, 'Niets aangevinkt'), gemist && el('div', { class: 'knoppen' }, knop(gemist.loop ? 'Toch gelopen' : 'Toch gereden', () => vink(d, gemist.id))));
+}
+function toonSchema() {
+  const vandaag = nuBrussel().slice(0, 10), deze = maandag(vandaag);
+  // Het bord: de eerstvolgende rit waarvoor we het weer kennen.
+  let eerst = null;
+  for (let n = 0; n < 7 && !eerst; n++) { const d = plusDagen(vandaag, n), t = training(d), i = t.rust || t.loop ? -1 : besteMoment(d, t.duur); if (i >= 0) eerst = { d, t, i }; }
+  $('#volgende').replaceChildren(eerst ? el('div', { class: 'sign' }, el('div', {},
+    el('h2', {}, `${besteZin(uren[eerst.i].uur, eerst.t)}`),
+    el('p', { class: 'when' }, `${eerst.d === vandaag ? 'Vandaag' : hoofdletter(datumTekst(eerst.d, { weekday: 'long', day: 'numeric', month: 'long' }))}, ${weerKort(maakRit(uren, eerst.i, eerst.t.duur))}, ${zichtTekst(eerst.d, uren[eerst.i].uur, eerst.t.duur)}`),
+    el('p', { class: 'why' }, eerst.t.tekst),
+    el('div', { class: 'knoppen' }, el('button', { type: 'button', class: 'btn', onclick: () => routeVoorDag(eerst.d) }, 'Maak mijn route'),
+      el('button', { type: 'button', class: 'btn', onclick: () => { kiesDag(eerst.d); toonDeel('rit'); } }, 'Weer en kleren'))))
+    : el('div', { class: 'message' }, el('p', {}, uren.length ? 'De komende dagen is er geen rit meer die veilig bij daglicht past.' : 'Zonder weer kan ik geen beste uur geven. Je schema staat hieronder.')));
+  $('#weken').replaceChildren(...[deze, plusDagen(deze, 7)].map((ma, nr) => {
+    const { naam, lijst, min } = weekLijst(ma), plan = weekplan(ma), garmin = garminDagen(ma), teDoen = nogTeDoen(ma), dagen = [0, 1, 2, 3, 4, 5, 6].map(n => plusDagen(ma, n));
+    const doel = lijst.filter(t => !t.loop).length, klaar = garmin.length + dagen.filter(d => gedaan[d] && gedaan[d] !== 'loop').length;
+    const stand = nr ? '' : !klaar && weekdag(vandaag) >= 3 ? ' Nog geen rit deze week. Ook 20 tot 30 min telt.' : min ? ` ${klaar} gedaan.` : ` ${klaar} van ${doel} ritten gedaan.`;
+    return el('section', { 'aria-label': nr ? 'Volgende week' : 'Deze week' }, el('h2', {}, nr ? 'Volgende week' : 'Deze week'), el('p', { class: 'fase' }, `${naam}.${stand}`),
+      el('ul', {}, dagen.map(d => dagRij(d, vandaag, plan, garmin, teDoen))));
+  }));
+  const nu = weekLijst(deze).week, ronde = nu > 0 ? plusDagen(deze, -7 * nu) : TESTWEEK;   // na week 12 begint een nieuwe ronde
+  $('#overzicht').replaceChildren(el('ul', {}, Array.from({ length: 13 }, (_, w) => {
+    const b = BLOKKEN[w], wat = !w ? 'FTP-test' : b ? blokTekst(b) : w === 4 ? 'Lichte week' : 'Lichte week met FTP-test';
+    return el('li', { class: 'dagrij' + (nu === w ? ' nu' : ''), 'aria-current': nu === w ? 'true' : null }, el('h3', {}, w ? `Week ${w}` : 'Testweek'),
+      el('p', {}, `${wat}. Lange rit van ${duurTekst(LANG[w])}. Vanaf ${datumTekst(plusDagen(ronde, 7 * w), { day: 'numeric', month: 'long' })}.`));
+  })));
+  $('#regels').replaceChildren(...[
+    cijfers.ftp ? `Rustige ritten blijven onder ${rond(cijfers.ftp * 0.75)} W.` : 'Rustige ritten blijven onder 75% van je FTP.',
+    'Hoogstens 2 zware trainingen per week, met een rustige dag of rustdag ertussen. Loop je de hele tijd aan 6:00 per km, dan telt dat als zwaar.',
+    'Sla nooit 2 keer na elkaar over. 20 tot 30 min telt ook.',
+    'Eet genoeg. Op ritten langer dan 90 min: 40 tot 60 g koolhydraten per uur.',
+    'Werk aan meer watts, niet aan minder gewicht.',
+    `Alleen lopen doe je aan 7:00 tot 7:30 per km${cijfers.pols ? `, met je hartslag onder ongeveer ${cijfers.pols}` : ''}.`,
+    'Pijn op de borst, duizelig, flauwvallen of een onregelmatige hartslag: stop en ga naar een dokter.'
+  ].map(t => el('li', {}, t)));
+  const { ftp, doel } = cijfers;
+  $('#cijferuit').textContent = !ftp ? 'Zonder FTP toon ik percentages in plaats van watts.' : doel > ftp ? `Nog ${doel - ftp} W tot je doel van ${doel} W.` : doel ? `Je doel van ${doel} W is gehaald.` : '';
+}
+for (const n of Object.keys(CIJFERS)) {
+  $('#' + n).value = cijfers[n] ?? '';
+  $('#' + n).addEventListener('change', e => {
+    const x = schoonCijfers({ ...cijfers, [n]: e.target.value === '' ? null : +e.target.value });
+    if (e.target.value !== '' && x[n] === null) { e.target.value = cijfers[n] ?? ''; return toast(`Vul een getal in van ${CIJFERS[n][0]} tot ${CIJFERS[n][1]}.`); }
+    cijfers = x; if (!store.set('fiets.cijfers', cijfers)) toast('Je browser kan dit niet bewaren.');
+    ververs();
+  });
 }
 
 /* ---------- Garmin-ritten ---------- */
@@ -939,7 +1111,7 @@ function zetRitten(rij, fout) {
   ritten = schoonRitten(rij);
   const ok = store.set('fiets.ritten', ritten);
   toonGarmin(fout ?? (ok ? '' : 'Je browser kan de ritten niet bewaren. Ze verdwijnen als je de pagina sluit.'));
-  if (uren.length) { toonDagen(); toonResultaat(); }
+  ververs();
 }
 $('#garmin').addEventListener('change', async e => {
   const f = e.target.files[0];
@@ -959,7 +1131,7 @@ $('#examens').value = examens;
 $('#examens').addEventListener('change', e => {
   if (e.target.value && !isDatum(e.target.value)) { e.target.value = examens; return; }
   examens = e.target.value; store.set('fiets.examens', examens);
-  if (uren.length) { toonDagen(); toonResultaat(); }
+  ververs();
 });
 
 /* ---------- Kledingkast ---------- */
@@ -1607,7 +1779,8 @@ ${route.lijn.map(p => `    <trkpt lat="${p[1]}" lon="${p[0]}">${p[2] === undefin
 const THUIS = [PLAATS.lon, PLAATS.lat], HEEN = '#0b4a99', TERUG = '#d0460a';
 let startpunt = store.get('fiets.start', null), kaart = null, speld = null, lagen = null;
 if (!Array.isArray(startpunt) || startpunt.length !== 2 || !startpunt.every(Number.isFinite) || Math.abs(startpunt[0]) > 180 || Math.abs(startpunt[1]) > 85) startpunt = THUIS;
-let routes = [], route = null, variant = 0, kmZelf = false, zoekt = false, routeStop = null;
+let routes = [], route = null, variant = 0, kmZelf = false, zoekt = false, routeStop = null, metKlim = true, zelfRoute = false;
+const past = (r, km) => Math.abs(r.cum.at(-1) - km) / km;   // hoe ver zit de lengte ernaast?
 const VRIJ = 6.5;   // helemaal rechts op de schuif: geen grens
 const maxNu = km => +$('#perkm').value >= VRIJ ? null : rond(+$('#perkm').value * km);
 // Hoeveel je per km kan klimmen op een heuvellus vanaf Betekom, gemeten met echte routes: [km, m per km].
@@ -1751,7 +1924,7 @@ function planVoorstel(rit) {
   doel.hidden = !rit || !!rit.stop || geenMoment;
   if (doel.hidden) return stopVoorstel();
   const km = Math.max(10, rond(rit.v * duur)), w = gemWind(rit), max = maxNu(km), profiel = $('#profiel').value;
-  const klim = ['Blokken', 'Lang'].includes(training(gekozenDag).kort);   // rustige ritten blijven vlak
+  const klim = !!fietsTraining(gekozenDag).klim;   // alleen korte, zware blokken zoeken klimmen op
   const sleutel = JSON.stringify(['vloeiend', klim ? 'klim' : 'vlak', km, startpunt.map(x => +x.toFixed(4)), profiel, max, w.kmu < 6 ? -1 : Math.round(w.uit / 45) % 8]);
   if (sleutel !== voorstel.sleutel) {
     stopVoorstel();
@@ -1812,16 +1985,16 @@ async function maakRoutes() {
   stopVoorstel();
   const w = gemWind(rit), profiel = $('#profiel').value, van = startpunt, voorRit = start, moet = klimmenDichtbij() ? [...gekozenKlimmen] : [];
   zoekt = true; routeStop = new AbortController(); $('#maak').disabled = true; $('#andere').setAttribute('aria-disabled', 'true');
-  wisRoute(true);
+  wisRoute(true); zelfRoute = false;
   let regels = [];
   try {
-    const uit = await zoekDrie({ van, km, max, windUit: w.uit, variant, profiel, klim: true, moet, stop: routeStop.signal }, (_, klaar) => {
+    const uit = await zoekDrie({ van, km, max, windUit: w.uit, variant, profiel, klim: metKlim || moet.length > 0, moet, stop: routeStop.signal }, (_, klaar) => {
       if (van !== startpunt) throw new Error('Startpunt verplaatst');   // stop met zoeken, hieronder begint het opnieuw
       $('#routemelding').replaceChildren(el('p', { class: 'bezig' }, klaar ? `Route ${klaar} is klaar. Ik zoek verder naar route ${klaar + 1} van 3.` : 'Ik zoek 3 verschillende routes. Dit duurt meestal minder dan een halve minuut.'));
     }, r => {
       if (van !== startpunt) return;
       routes.push(kleedAan(r, rit, voorRit, km, routes.length + 1));
-      route ??= r;
+      if (!route || (!zelfRoute && past(r, km) < past(route, km) - 0.03)) route = r;   // de lengte die het best past
       toonKeuzes(); toonRoute(); tekenRoutes(true);
     });
     const gemist = moet.filter(i => !routes.some(r => r.klimmen.some(k => k.nr === i)));
@@ -1837,7 +2010,7 @@ async function maakRoutes() {
   toonRouteRit();
   if (regels.length) meld(regels);
 }
-function kiesRoute(r) { route = r; toonKeuzes(); toonRoute(); tekenRoutes(false); }
+function kiesRoute(r) { route = r; zelfRoute = true; toonKeuzes(); toonRoute(); tekenRoutes(false); }
 function toonKeuzes() {
   const focus = [...$('#keuzes').children].indexOf(document.activeElement);
   $('#keuzes').replaceChildren(...routes.map((r, i) => keuzeKnop(r, i, { 'aria-pressed': String(r === route), onclick: () => kiesRoute(r) })));
@@ -1894,7 +2067,7 @@ function downloadGpx() {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-$('#routeform').addEventListener('submit', e => { e.preventDefault(); variant = 0; maakRoutes(); });
+$('#routeform').addEventListener('submit', e => { e.preventDefault(); variant = 0; metKlim = true; maakRoutes(); });
 $('#andere').addEventListener('click', () => { if (zoekt) return; variant++; maakRoutes(); });
 $('#km').addEventListener('input', () => { kmZelf = true; toonSliders(); });
 { const m = store.get('fiets.perkm'); $('#perkm').value = Number.isFinite(m) ? m : VRIJ; }
@@ -1919,6 +2092,7 @@ function toonDeel(naam) {
   }
   window.scrollTo(0, 0);
   if (uren.length && naam === 'rit') { toonGekozenDag(); markeer(true); toonResultaat(); }
+  if (naam === 'training') toonSchema();
   if (naam === 'route') openRoute();
 }
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => toonDeel(b.dataset.view)));
@@ -1926,6 +2100,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && op
 toonKast();
 ritten = schoonRitten(store.get('fiets.ritten', []));
 toonGarmin();
+toonSchema();
 laad();
 </script>
 </body>
