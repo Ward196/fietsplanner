@@ -7,6 +7,7 @@ Open it: https://ward196.github.io/fietsplanner/
 - Best moment to ride by weather and daylight
 - Training plan with minutes and watts for every ride
 - Three calm, paved loops from your start point that suit the training
+- Routes like quiet paths along rivers and canals
 - Routes go around streets that are closed on the day of the ride, from GIPOD, the Flemish road works register
 - Mark a closed road yourself on the map, because the register is not complete
 - Clothes from your own wardrobe, and how much to drink and eat

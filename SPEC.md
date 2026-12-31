@@ -80,3 +80,6 @@ usesClosed(coords, spots) tells whether a line passes one. A spot within 60 m of
 ## js/works.js
 roadworks({start, km, from, to}) reads GIPOD, the Flemish register: 'shut' (closed for cars and bikes), 'bike' (only the bike path), 'works' (sewer or road works in progress, may be closed). null outside Flanders. The box asked for is on a 0.05 degree grid.
 worksOn(coords, list) -> where a route runs through them, with spots on the route. makeLoops and makeClimbLoops take blocked(coords) => spots and plan again around what they hit. Only 'shut' is avoided by itself, the others are shown with a "Go around it" button.
+
+## Along the water
+The BRouter profile gets consider_river=1. Its answers carry estimated_river_class per stretch; 5 or 6 on a calm road counts as waterKm. Such routes score higher and the text says how many km run along the water.
