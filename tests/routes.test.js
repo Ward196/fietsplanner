@@ -275,3 +275,26 @@ test('terrain: rolling picks the hilliest direction and flat avoids it', () => {
   assert.equal(rankByTerrain(shapes, heights, { hills: 'rolling', windDir: 200, windSpeed: 5 })[0], shapes[5]);
   assert.equal(rankByTerrain(shapes, heights, { hills: 'flat', windDir: 200, windSpeed: 5 }).at(-1), shapes[5]);
 });
+
+test('closed roads: banned at the server, never in an answer, and a spot at the front door is ignored', async () => {
+  const { usesClosed, makeClimbLoops } = await import('../js/routes.js');
+  const road = [[50.88, 4.70], [50.88, 4.71]];
+  assert.equal(usesClosed(road, [{ lat: 50.88, lon: 4.705 }]), true);          // between two points of the line
+  assert.equal(usesClosed(road, [{ lat: 50.8805, lon: 4.705 }]), false);       // the next street, 55 m away
+  assert.equal(usesClosed(road, []), false);
+
+  clearRouteCache();
+  const open = await makeLoops({ start: START, km: 40, seed: 5, count: 3, fetch: fakeServer().fetch, ...FAST });
+  const [lat, lon] = open[0].coords[Math.floor(open[0].coords.length / 2)], spot = { lat, lon, name: 'x' };
+  clearRouteCache();
+  const { fetch, log } = fakeServer();                                         // this server takes no notice of the ban
+  const after = await makeLoops({ start: START, km: 40, seed: 5, count: 3, closed: [spot, { ...START }, { lat: 45, lon: 4 }], fetch, ...FAST });
+  assert.ok(after.length && after.every(r => !usesClosed(r.coords, [spot])));
+  for (const u of log.urls) assert.equal(new URL(u).searchParams.get('nogos').split('|')[0], `${lon.toFixed(5)},${lat.toFixed(5)},20`);   // no weight: a real ban
+  assert.ok(log.urls.every(u => !u.includes('4.70050,50.87980,20')), 'the start itself is never banned');
+
+  const climb = { name: 'Hill', len: 600, up: 40, steep: 8, pts: [[50.92, 4.70], [50.9225, 4.70], [50.925, 4.70]] };
+  clearRouteCache(); const none = fakeServer();
+  assert.deepEqual(await makeClimbLoops({ start: START, km: 40, climbs: [climb], closed: [{ lat: 50.9225, lon: 4.70 }], fetch: none.fetch, ...FAST }), []);
+  assert.equal(none.log.urls.length, 0);                                       // a closed climb is not even asked for
+});
