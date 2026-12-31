@@ -1,0 +1,10 @@
+# personal data never belongs in this public repo
+my-ride-data*.json
+*-backup*.json
+*.gpx
+*.fit
+*.tcx
+*.zip
+.env*
+.claude/
+node_modules/
