@@ -298,3 +298,13 @@ test('closed roads: banned at the server, never in an answer, and a spot at the 
   assert.deepEqual(await makeClimbLoops({ start: START, km: 40, climbs: [climb], closed: [{ lat: 50.9225, lon: 4.70 }], fetch: none.fetch, ...FAST }), []);
   assert.equal(none.log.urls.length, 0);                                       // a closed climb is not even asked for
 });
+
+test('along the water: asked for, counted on calm roads only, and it raises the score', () => {
+  const c = s => I.classify(I.parseTags(s));
+  assert.ok(c('highway=cycleway surface=asphalt estimated_river_class=6').water);
+  assert.ok(!c('highway=cycleway surface=asphalt estimated_river_class=3').water, 'too far from the water');
+  assert.ok(!c('highway=secondary surface=asphalt estimated_river_class=6').water, 'a big road beside the water');
+  const a = { km: 40, ascent: 60, calmPct: 90, bikePathPct: 40, unpavedKm: 0, riskyKm: 0, cobblesKm: 0, roughKm: 0, stepsKm: 0, unknownKm: 0, mainRoadKm: 0, overlapPct: 0, headOut: 0, headHome: 0 };
+  const goal = { km: 40, hills: 'flat', windSpeed: 5 };
+  assert.ok(I.scoreRoute({ ...a, waterKm: 10 }, goal) > I.scoreRoute({ ...a, waterKm: 0 }, goal));
+});
