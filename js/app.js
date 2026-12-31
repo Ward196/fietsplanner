@@ -1,15 +1,16 @@
 import { fetchForecast, bestWindows, bestPerDay, planWeek, hourScores, codeText } from './weather.js';
-import { makeLoops, makeClimbLoops, toGPX } from './routes.js';
+import { makeLoops, makeClimbLoops, usesClosed, toGPX } from './routes.js';
 import { steps, summary, placeBlocks, kindOf, climbMin, CLIMBS } from './training.js';
 import { DRINKS, GELS, fuelPlan } from './fuel.js';
 import { CATALOG, recommend, water } from './kit.js';
 import { weekFor as planWeekFor, allWeeks, TRIP_FROM, TRIP_TO } from './plan.js';
 import { suggest, locate, addressAt } from './places.js';
+import { roadworks, worksOn, sameOnce } from './works.js';
 import { decode, knownRoads, familiar, climbsOn } from './history.js';
 
 /* ---------- saved on this phone only ---------- */
 const KEY = 'ritje';
-const blank = { start: null, coldness: 0, bottles: [500, 750], speed: 25, summer: null, ftp: null, hrmax: null, wardrobe: [], done: {}, forecast: null, routes: null, rides: [], climbs: [], stravaAt: null, showRides: true, trip: null, theme: 'dark', kept: [], drink: '6d', gel: '6d', ownDrink: { name: '', carbs: 60, ml: 500 }, ownGel: { name: '', carbs: 25 } };
+const blank = { start: null, coldness: 0, bottles: [500, 750], speed: 25, summer: null, ftp: null, hrmax: null, wardrobe: [], done: {}, forecast: null, routes: null, rides: [], climbs: [], stravaAt: null, showRides: true, trip: null, theme: 'dark', kept: [], drink: '6d', gel: '6d', ownDrink: { name: '', carbs: 60, ml: 500 }, ownGel: { name: '', carbs: 25 }, closed: [], showShut: true };
 const S = Object.assign({}, blank, load());
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
 function save() {
@@ -207,13 +208,14 @@ function chosen(s, w) {
 }
 const fullKm = r => r.km + (r.extraKm || 0), fullUp = r => Math.round(r.ascent + (r.climb && r.extraKm ? (CLIMBS - 1) * r.climb.up : 0));
 function routeCard(s, w) {
-  const { list, r } = chosen(s, w), kind = kindOf(s); U.list = list; U.marks = r && kind === 'tempo' ? stepsFor(s, r).filter(x => x.hard).map(x => x.km[0]) : [];
+  const { list, r } = chosen(s, w), kind = kindOf(s); U.list = list; checkWorks(w); U.dots = worksNow(w)?.list?.filter(x => x.kind === 'shut') || []; U.marks = r && kind === 'tempo' ? stepsFor(s, r).filter(x => x.hard).map(x => x.km[0]) : [];
   const swatch = (c, text) => '<span><i style="background:' + c + '"></i>' + text + '</span>', e = r && mine(r), calmRest = r ? Math.max(0, r.calmPct - r.bikePathPct) : 0;
   return `<section><div class="head"><h2>${r ? esc(r.name) : 'Route'}</h2>${r ? `<span class="soft">${fullKm(r).toFixed(0)} km, ${fullUp(r)} m up</span>` : ''}</div>
     ${r ? '' : `<p class="soft" style="margin:-4px 0 14px">${kind === 'climb' ? 'Loops over your own climbs, long enough for ' + CLIMBS + ' repeats, on calm paved roads' : `A paved ${s.hills === 'rolling' ? 'loop with some hills' : 'flat loop'} on calm roads and bike paths${kind === 'tempo' ? ', with room for your blocks' : ''}`}${w.summary.windDir == null ? '' : `, into the ${compass(w.summary.windDir)} wind first`}.</p>`}
     <div id="map"></div>
-    <div class="key maplegend">${r ? swatch(FIRST, 'First half') + swatch(SECOND, 'Second half') + (list.length > 1 ? swatch(OTHER, 'Other routes') : '') : ''}${S.rides.length ? `<button data-act="rides" aria-pressed="${S.showRides}"><i style="background:${PAST}"></i>${S.showRides ? 'Hide' : 'Show'} my past rides</button>` : ''}</div>
+    <div class="key maplegend">${r ? swatch(FIRST, 'First half') + swatch(SECOND, 'Second half') + (list.length > 1 ? swatch(OTHER, 'Other routes') : '') : ''}${S.rides.length ? `<button data-act="rides" aria-pressed="${S.showRides}"><i style="background:${PAST}"></i>${S.showRides ? 'Hide' : 'Show'} my past rides</button>` : ''}${worksNow(w)?.list ? `<button data-act="shutdots" aria-pressed="${S.showShut}"><i class="dot"></i>${S.showShut ? 'Hide' : 'Show'} closed streets</button>` : ''}</div>
     <p class="soft" style="margin-top:8px">Starts at ${esc(origin().name || 'the pin')}. Drag the pin to start somewhere else.</p>
+    ${closedRoads()}
     ${U.from ? '<div class="row" style="margin:10px 0 0"><button class="btn alt" data-act="home">Back to my start</button><button class="btn alt" data-act="keep">Always start here</button></div>' : ''}
     ${U.err ? `<p class="bad" style="margin-top:12px">${esc(U.err)}</p>` : ''}
     ${U.busy ? `<p id="busy" style="margin-top:14px" role="status">${esc(U.busy)}</p><p class="soft">The free route server can take a minute or two. You can look around the app meanwhile.</p>` : ''}
@@ -225,7 +227,65 @@ function routeCard(s, w) {
     <div class="mix" aria-hidden="true"><i class="a" style="width:${r.bikePathPct}%"></i><i class="b" style="width:${calmRest}%"></i></div>
     <div class="key">${swatch('var(--calm)', Math.round(r.bikePathPct) + '% bike path') + swatch('var(--calm2)', Math.round(calmRest) + '% other calm road') + swatch('var(--fill2)', Math.round(100 - r.calmPct) + '% busier')}</div>
     ${hill(r, e.climbs)}<p class="soft">${Math.round(r.pavedPct)}% confirmed paved. ${esc(r.windNote)}</p>
-    ${r.warnings?.length ? `<div class="warn">${r.warnings.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}` : ''}</section>`;
+    ${r.warnings?.length ? `<div class="warn">${r.warnings.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}${worksCard(r, w)}` : ''}</section>`;
+}
+function closedRoads() {
+  if (U.marking) return '<div class="tip" role="status"><p><b>Tap the closed road on the map.</b> Tap the exact spot where you can’t get through.</p><div class="row"><button class="btn alt" data-act="mark">Cancel</button></div></div>';
+  const names = [...new Set(S.closed.map(c => c.name))];
+  const until = n => { const c = S.closed.find(x => x.name === n && x.until); return c ? ' until ' + endDay(c.until) : ''; };
+  return `${names.length ? `<ul class="shutlist">${names.map(n => `<li><i class="shut"></i><span>${esc(n)} is closed${until(n)}</span><button data-act="reopen" data-n="${esc(n)}">Open again</button></li>`).join('')}</ul>` : ''}<button class="textbtn" data-act="mark">${names.length ? 'Another road closed?' : 'Road closed?'}</button>`;
+}
+/** A tap on the map while marking: snaps to a route under the finger, otherwise asks to zoom in first. */
+async function markClosed(at) {
+  let spot = null, near = 30; const f = map.project(at); // project() does not round, a pixel can be 100 m
+  for (const r of U.list) for (let i = 1; i < r.coords.length; i++) {
+    const q = L.LineUtil.closestPointOnSegment(f, map.project(r.coords[i - 1].slice(0, 2)), map.project(r.coords[i].slice(0, 2))), d = f.distanceTo(q);
+    if (d < near) { near = d; spot = map.unproject(q); }
+  }
+  if (!spot && map.getZoom() < 17) { map.setView(at, 17); toast('Now tap exactly on the road'); return; }
+  spot = (spot || at).wrap(); const o = origin();
+  if (map.distance([o.lat, o.lon], spot) < 60) { toast('That is right at your start. Drag the pin to another street instead.'); return; }
+  abort?.abort(); U.marking = false; const c = { lat: +spot.lat.toFixed(5), lon: +spot.lng.toFixed(5), name: 'This road' }; S.closed = [...S.closed, c].slice(-60); dropClosed(); draw();
+  const name = await addressAt(c.lat, c.lon), street = name && name.split(',')[0].replace(/\s+\d+\S*$/, ''); if (street) { c.name = street; save(); redraw(); }
+}
+/** Leaves out a stretch of works that the official register knows about, until the works are done. */
+async function goAround(h) {
+  abort?.abort(); const o = origin(), until = String(h.until || '').slice(0, 10), add = h.spots.filter(p => map.distance([o.lat, o.lon], [p.lat, p.lon]) > 60).slice(0, 12).map(p => ({ lat: +p.lat.toFixed(5), lon: +p.lon.toFixed(5), name: 'Road works', ...(isDay(until) ? { until } : {}) }));
+  if (!add.length) { toast('That is right at your start, so there is no way around it.'); return; }
+  S.closed = [...S.closed, ...add].slice(-60); dropClosed(); draw(); const m = add[add.length >> 1], name = await addressAt(m.lat, m.lon), street = name && name.split(',')[0].replace(/\s+\d+\S*$/, '');
+  if (street) { for (const c of add) c.name = street; save(); redraw(); }
+}
+/* ---------- closed streets and works from the official register ---------- */
+const endDay = s => dayName(s, { day: 'numeric', month: 'long', ...(s.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
+const worksKey = w => [origin().lat.toFixed(2), origin().lon.toFixed(2), w.start.slice(0, 10), current().km > 60].join('|');
+const worksNow = w => U.works?.key === worksKey(w) ? U.works : null;
+/** Reads the register once for this start and day. list: null means not known here, err means no answer. */
+function checkWorks(w) {
+  const key = worksKey(w); if (U.works?.key === key) return U.works.job;
+  const job = { key, list: null, busy: true }, day = w.start.slice(0, 10); U.works = job;
+  return job.job = roadworks({ start: origin(), km: Math.max(60, current().km), from: new Date(day + 'T08:00'), to: new Date(day + 'T19:00'), signal: AbortSignal.timeout(12e3) })
+    .then(list => { job.list = list; }, e => { job.err = true; console.warn(e); }).then(() => { job.busy = false; if (U.works === job && !U.busy) redraw(); return job; });
+}
+const hits = new WeakMap();
+function worksFor(r, job) {
+  if (!r || !job?.list) return []; const c = hits.get(r); if (c?.job === job) return c.found;
+  const found = sameOnce(worksOn(r.coords, job.list)); hits.set(r, { job, found }); return found;
+}
+const length = m => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1) + ' km';
+function worksCard(r, w) {
+  if (!r) return ''; const job = worksNow(w); if (!job || job.busy) return '<p class="soft" style="margin-top:14px">Checking for closed streets…</p>';
+  const day = dayName(w.start), found = worksFor(r, job).sort((a, b) => 'shut works bike'.indexOf(a.kind) - 'shut works bike'.indexOf(b.kind)); U.found = found;
+  if (job.err) return '<p class="soft" style="margin-top:14px">The road works register did not answer, so closed streets are not checked.</p>'; if (!job.list) return '';
+  if (!found.length) return `<p class="soft" style="margin-top:14px">No closed streets or big works on this route for ${day}, says the official register.</p>`;
+  const what = { shut: h => `Street closed at km ${h.km.toFixed(0)}`, works: h => `Road works for ${length(h.metres)} at km ${h.km.toFixed(0)}`, bike: h => `Bike path closed for ${length(h.metres)} at km ${h.km.toFixed(0)}` };
+  return `<div class="warn works"><h3>Closed streets and works</h3>${found.slice(0, 6).map((h, i) => `<div><p><b>${what[h.kind](h)}</b>${h.until ? ', until ' + endDay(h.until) : ''}.${h.kind === 'works' ? ' Bikes may not get through.' : ''}</p>${h.text ? `<p class="soft">${esc(h.text)}</p>` : ''}<button class="textbtn" data-act="around" data-i="${i}">Go around it</button></div>`).join('')}${found.length > 6 ? `<p class="soft">And ${found.length - 6} smaller ones.</p>` : ''}</div>`;
+}
+/** Takes away saved routes that use a closed road. */
+function dropClosed() {
+  const before = U.list.length; let left = before;
+  for (const set of new Set([S.routes, ...(S.kept || [])])) if (set) { const list = set.list.filter(r => !usesClosed(r.coords, S.closed)); if (set.list === U.list) left = list.length; set.list = list; }
+  U.route = 0; U.hold = true; save();
+  toast(before === left ? 'Closed. New routes will go around it.' : left ? `Closed. ${before - left} route${before - left > 1 ? 's' : ''} used it and ${before - left > 1 ? 'are' : 'is'} gone.` : 'Closed. Now find new routes around it.');
 }
 function hill(r, climbs) {
   const p = r.profile; if (!p || p.length < 2) return '';
@@ -238,9 +298,12 @@ async function findRoute() {
   const s = current(), w = shown(); if (!w || U.busy) return;
   const key = routeKey(s, w); abort = new AbortController(); U.err = ''; U.busy = 'Looking for calm roads…'; draw();
   try {
+    if (U.works?.err) U.works = null; // try the register again
+    const job = await checkWorks(w), shut = job?.list?.filter(x => x.kind === 'shut') || [], blocked = coords => worksOn(coords, shut).flatMap(x => x.spots);
+    if (abort.signal.aborted) throw 0;
     const show = list => { S.routes = { key, list }; U.route = 0; redraw(); }, onProgress = p => { U.busy = p.text || `Checking route ${p.done} of ${p.total}…`; const el = $('#busy'); if (el) el.textContent = U.busy; };
-    let list = kindOf(s) === 'climb' ? await makeClimbLoops({ start: origin(), km: s.km, climbs: S.climbs, reps: CLIMBS, windDir: w.summary.windDir, windSpeed: w.summary.wind, signal: abort.signal, onRoutes: show, onProgress }) : [];
-    if (!list.length) list = await makeLoops({ start: origin(), km: s.km, hills: s.hills || 'flat', windDir: w.summary.windDir, windSpeed: w.summary.wind, count: 3, seed: Date.now() % 1e6, signal: abort.signal,
+    let list = kindOf(s) === 'climb' ? await makeClimbLoops({ start: origin(), km: s.km, climbs: S.climbs, closed: S.closed, blocked, reps: CLIMBS, windDir: w.summary.windDir, windSpeed: w.summary.wind, signal: abort.signal, onRoutes: show, onProgress }) : [];
+    if (!list.length) list = await makeLoops({ start: origin(), km: s.km, closed: S.closed, blocked, hills: s.hills || 'flat', windDir: w.summary.windDir, windSpeed: w.summary.wind, count: 3, seed: Date.now() % 1e6, signal: abort.signal,
       onRoutes: show, onProgress });
     if (kindOf(s) === 'tempo') list.sort((a, b) => (b.score - 2 * fit(s, b).turns) - (a.score - 2 * fit(s, a).turns)); // few corners in the blocks counts most
     S.routes = { key, list }; S.kept = [S.routes, ...(S.kept || []).filter(x => x.key !== key)].slice(0, 4); U.route = 0; save();
@@ -259,6 +322,7 @@ function drawMap() {
     map.createPane('past').style.cssText += 'z-index:350;pointer-events:none';
     past = L.layerGroup(); layer = L.layerGroup().addTo(map);
     pin = L.marker(at, { draggable: true, autoPan: true, zIndexOffset: 1000, title: 'Start', alt: 'Start point, drag to move', icon: L.divIcon({ className: '', iconSize: [36, 48], iconAnchor: [18, 47], html: '<svg width="36" height="48" viewBox="0 0 30 40"><path d="M15 39C15 39 28 23 28 14A13 13 0 0 0 2 14C2 23 15 39 15 39Z" fill="var(--pin)" stroke="var(--pin2)" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="var(--pin2)"/></svg>' }) }).addTo(map);
+    map.on('click', e => { if (U.marking) markClosed(e.latlng); });
     pin.on('dragend', () => { const p = pin.getLatLng().wrap(); moveStart(p.lat, p.lng); });
   } else { slot.append(mapEl); map.invalidateSize({ animate: false }); }
   pin.setLatLng(at);
@@ -270,14 +334,17 @@ function drawMap() {
   if (r) {
     list.forEach((x, i) => { if (x === r) return; const p = ll(x);
       L.polyline(p, { color: EDGE, weight: 7, opacity: .8, interactive: false }).addTo(layer); L.polyline(p, { color: OTHER, weight: 4, interactive: false }).addTo(layer);
-      L.polyline(p, { color: '#000', weight: 24, opacity: 0 }).on('click', () => { U.route = i; draw(); }).addTo(layer); }); // wide enough for a thumb
+      L.polyline(p, { color: '#000', weight: 24, opacity: 0 }).on('click', () => { if (U.marking) return; U.route = i; draw(); }).addTo(layer); }); // wide enough for a thumb
     const p = ll(r), cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + map.distance(p[i - 1], p[i])); const m = cum.findIndex(c => c >= cum.at(-1) / 2);
     for (const [line, color, weight] of [[p, EDGE, 9], [p.slice(m), SECOND, 5], [p.slice(0, m + 1), FIRST, 5]]) L.polyline(line, { color, weight, interactive: false }).addTo(layer);
     const along = km => cum.findIndex(c => c >= km * 1000);
     (U.marks || []).forEach((km, i) => { const at = p[along(km)]; if (at) L.marker(at, { icon: L.divIcon({ className: 'block', iconSize: [26, 26], html: String(i + 1) }), title: `Block ${i + 1} starts here`, alt: `Block ${i + 1}`, keyboard: false }).addTo(layer); });
     for (const c of mine(r).climbs) L.marker(c.pts[0], { icon: L.divIcon({ className: '', iconSize: [34, 31], iconAnchor: [17, 31], html: SIGN }), title: `${c.name}, ${c.steep}%`, alt: c.name, keyboard: false }).addTo(layer);
   }
-  const want = r ? list.map(x => x.id).join() : at.join();
+  for (const c of [...new Set(S.closed.map(c => c.name))].map(n => S.closed.filter(c => c.name === n)).map(g => g[g.length >> 1])) L.marker([c.lat, c.lon], { icon: L.divIcon({ className: 'shut', iconSize: [22, 22] }), title: `${c.name} is closed`, alt: `${c.name} is closed`, keyboard: false, interactive: false }).addTo(layer);
+  if (S.showShut) for (const x of U.dots || []) { const b = x.zones[x.zones.length >> 1].box; L.circleMarker([(b[1] + b[3]) / 2, (b[0] + b[2]) / 2], { radius: 6, weight: 2, color: '#fff', fillColor: '#c8201d', fillOpacity: 1, bubblingMouseEvents: true }).on('click', () => { if (!U.marking) toast(`Closed${x.until ? ' until ' + endDay(x.until) : ''}${x.text ? ': ' + x.text : ''}`); }).addTo(layer); }
+  mapEl.classList.toggle('marking', !!U.marking);
+  const want = r ? list.map(x => x.id).join() : at.join(); if (U.hold) { U.hold = false; fitted = want; } // stay where you tapped
   if (want !== fitted) { fitted = want; r ? map.fitBounds(L.latLngBounds(list.flatMap(ll)), { padding: [24, 24], animate: false }) : map.setView(at, Math.min(map.getZoom(), 14), { animate: false }); }
 }
 async function moveStart(lat, lon) {
@@ -405,7 +472,7 @@ function settingsView() {
   <section><h2>Fuel</h2>${pickFuel('drink', 'Sports drink', DRINKS, 'I only drink water')}${S.drink === 'own' ? ownFuel('ownDrink', [['carbs', 'Carbs per portion, g'], ['ml', 'Water per portion, ml']]) : ''}${pickFuel('gel', 'Gel', GELS, 'I eat normal food')}${S.gel === 'own' ? ownFuel('ownGel', [['carbs', 'Carbs per gel, g']]) : ''}</section>
   <section><h2>Strava data</h2><p class="soft" style="margin-top:6px">${S.rides.length ? `${S.rides.length} rides and ${S.climbs.length} climbs, updated ${dayName(S.stravaAt || S.rides.at(-1).d, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Load your personal file to see your past rides on the map and use your own speeds.'}</p><label class="btn alt wide" style="margin-top:12px">${S.rides.length ? 'Load a newer file' : 'Load my file'}<input id="load" type="file" accept=".json,application/json"></label></section>
   <section><h2>Backup</h2><p class="soft" style="margin-top:6px">Your data lives only on this phone. Copy it to keep it safe or move it to another phone.</p><div class="row"><button class="btn alt" data-act="copy">Copy my data</button><button class="btn alt" data-act="paste">Restore</button></div></section>
-  <section><p class="soft">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Addresses by <a href="https://www.vlaanderen.be/geopunt">Geopunt</a> and <a href="https://photon.komoot.io/">Photon</a>. Routes by <a href="https://brouter.de/">BRouter</a>. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. These services receive your start point. Forecasts and road data can be wrong, so check the sky and the road yourself.</p></section>`;
+  <section><p class="soft">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Addresses by <a href="https://www.vlaanderen.be/geopunt">Geopunt</a> and <a href="https://photon.komoot.io/">Photon</a>. Closed streets by <a href="https://www.vlaanderen.be/geopunt/kaarttoepassingen/generiek-informatieplatform-openbaar-domein-gipod">GIPOD, Digitaal Vlaanderen</a>. Routes by <a href="https://brouter.de/">BRouter</a>. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. These services receive your start point. Forecasts and road data can be wrong, so check the sky and the road yourself.</p></section>`;
 }
 function setStart(p) { abort?.abort(); U.from = null; S.start = p; S.forecast = null; S.routes = null; U.day = U.startAt = null; lastFetch = 0; save(); U.tab = 'ride'; scrollTo(0, 0); draw(); weather(true); }
 let findT, findStop = null;
@@ -432,11 +499,13 @@ function findMe(then) {
 function loadFile(text) { // your Strava file adds to what is here, a backup replaces it
   const o = JSON.parse(text), c = clean(o); if (o.ritje !== 'personal') return Object.assign(S, c), 'Restored';
   for (const k of ['speed', 'summer', 'hrmax', 'ftp', 'climbs', 'rides']) if (k in o) S[k] = c[k];
+  if (Array.isArray(o.closed)) { S.closed = [...S.closed, ...c.closed.filter(x => !S.closed.some(y => y.lat === x.lat && y.lon === x.lon))].slice(-60); dropClosed(); }
   if (c.trip) S.trip = S.trip ? { ...c.trip, start: S.trip.start, off: S.trip.off } : c.trip; // keep the date you picked
   const add = c.wardrobe.filter(i => !S.wardrobe.some(x => x.type === i.type && x.name === i.name)); S.wardrobe.push(...add); S.stravaAt = c.stravaAt;
   return `Loaded ${S.rides.length} rides, ${S.climbs.length} climbs and ${add.length} clothes`;
 }
 
+S.closed = S.closed.filter(c => !c.until || c.until >= today()); // works that are done
 /* ---------- drawing and events ---------- */
 function draw() {
   const y = scrollY; $('#view').innerHTML = { ride: rideView, plan: planView, clothes: clothesView, settings: settingsView }[U.tab]();
@@ -454,6 +523,10 @@ const acts = {
   km: d => { const s = current(); acts.setkm({ n: Math.max(15, Math.min(160, Math.round((s.km + +d.n) / 5) * 5)) }); },
   setkm: d => { U.min[U.pick] = +d.n; if (U.pick === 'free') U.km = +d.n; U.startAt = null; U.err = ''; },
   alt: d => { U.route = +d.i; },
+  mark: () => { U.marking = !U.marking; if (U.marking) $('#map')?.scrollIntoView({ block: 'nearest' }); },
+  around: d => { const h = U.found?.[+d.i]; if (h) goAround(h); return true; },
+  shutdots: () => { S.showShut = !S.showShut; save(); },
+  reopen: d => { S.closed = S.closed.filter(c => c.name !== d.n); save(); toast('Open again. New routes can use it.'); },
   route: () => { findRoute(); return true; }, stop: () => { abort?.abort(); return true; }, garmin: () => { garminSheet(); return true; }, gpx: () => { sendGpx(true); return true; }, savegpx: () => { sendGpx(false); return true; },
   why: () => { U.why = !U.why; }, weeks: () => { U.weeks = !U.weeks; }, theme: d => { S.theme = d.v; save(); setRitjeTheme(d.v); },
   addlist: () => { addSheet(); return true; },
@@ -486,6 +559,8 @@ function clean(o) { // accept only the shapes the app knows
   r.wardrobe = (Array.isArray(o.wardrobe) ? o.wardrobe : []).filter(i => typeOf(i?.type)).map(i => ({ id: uid(), type: i.type, name: String(i.name || '').slice(0, 60), ...(num(i.warmth, 1, 5) ? { warmth: +i.warmth } : {}), ...(isDay(i.from) ? { from: i.from } : {}) }));
   r.rides = !Array.isArray(o.rides) ? S.rides : o.rides.filter(x => isDay(x?.d) && num(x.km, 1, 2000) && typeof x.line === 'string' && x.line.length < 2e4 && /^[?-~]+$/.test(x.line)).slice(-500).map(x => ({ d: x.d, km: +x.km, up: num(x.up, 0, 2e4) ?? 0, min: num(x.min, 1, 1e4), line: x.line })).sort((a, b) => a.d < b.d ? -1 : 1);
   r.climbs = !Array.isArray(o.climbs) ? S.climbs : o.climbs.filter(c => num(c?.len, 20, 3e4) && num(c.steep, 1, 40) && Array.isArray(c.pts) && c.pts.length > 1 && c.pts.length < 40 && c.pts.every(p => Array.isArray(p) && num(p[0], -90, 90) !== null && num(p[1], -180, 180) !== null)).slice(0, 200).map(c => ({ name: String(c.name || 'Climb').slice(0, 60), len: +c.len, up: num(c.up, 0, 3000), steep: +c.steep, pts: c.pts.map(p => [+p[0], +p[1]]) }));
+  r.closed = !Array.isArray(o.closed) ? S.closed : o.closed.filter(c => c && num(c.lat, -85, 85) !== null && num(c.lon, -180, 180) !== null).slice(-60).map(c => ({ lat: +c.lat, lon: +c.lon, name: String(c.name || 'This road').slice(0, 60), ...(isDay(c.until) ? { until: c.until } : {}) }));
+  r.showShut = o.showShut !== false;
   const td = (Array.isArray(o.trip?.days) ? o.trip.days : []).filter(d => num(d?.km, 1, 400) && num(d.up, 0, 9000) !== null).slice(0, 7).map(d => ({ from: String(d.from || 'Start').slice(0, 40), to: String(d.to || 'Finish').slice(0, 40), km: Math.round(d.km), up: Math.round(d.up) }));
   r.trip = td.length && okTrip(o.trip.start) ? { start: o.trip.start, days: td, off: !!o.trip.off } : null;
   if (o.drink === 'own' || o.drink === 'none' || DRINKS[o.drink]) r.drink = o.drink; if (o.gel === 'own' || o.gel === 'none' || GELS[o.gel]) r.gel = o.gel;

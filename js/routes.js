@@ -351,6 +351,28 @@ function badStretches({ pts, kinds }, start) {
   return out;
 }
 
+/** Closed roads are spots {lat, lon} on the road. A ban of this many metres around the spot blocks the whole width. */
+const CLOSED_R = 20;
+/** Does the line pass one of the closed spots? */
+export function usesClosed(coords, spots = []) {
+  return spots.some(s => {
+    const kx = 111195 * Math.cos(s.lat * RAD), at = p => [(p[1] - s.lon) * kx, (p[0] - s.lat) * 111195];
+    for (let i = 1; i < coords.length; i++) {
+      const [x, y] = at(coords[i - 1]), [u, v] = at(coords[i]), dx = u - x, dy = v - y, f = clamp(-(x * dx + y * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      if (Math.hypot(x + f * dx, y + f * dy) < CLOSED_R - 5) return true;
+    }
+    return false;
+  });
+}
+/** The closed spots that matter for a ride of km from origin. One at the front door is left out, or no ride could start. */
+const bans = (spots = [], origin, km) => spots.map(s => ({ lat: s.lat, lon: s.lon, r: CLOSED_R, d: metres(origin, [s.lat, s.lon]) }))
+  .filter(s => s.d > 60 && s.d < km * 650).sort((a, b) => a.d - b.d).slice(0, 40).map(({ d, ...s }) => s);
+
+/** `blocked` gives the spots where a line runs into a street that is closed today. They join the bans, so the next try goes around them. */
+function learnClosed(blocked, pts, origin, closed) {
+  for (const h of blocked?.(pts) ?? []) if (metres(origin, [h.lat, h.lon]) > 60) closed.push({ lat: h.lat, lon: h.lon, r: CLOSED_R });
+}
+
 // ---------------------------------------------------------------- talking to the server
 
 const cache = new Map();
@@ -385,7 +407,7 @@ function enqueue(job, signal) {
 /** `points` are [lat, lon] in riding order, start and finish included. */
 function routeUrl({ points, profile, nogos = [], params = {} }) {
   const q = new URLSearchParams({ lonlats: points.map(([la, lo]) => lo.toFixed(5) + ',' + la.toFixed(5)).join('|'), profile, alternativeidx: '0', format: 'geojson' });
-  if (nogos.length) q.set('nogos', nogos.map(n => [n.lon.toFixed(5), n.lat.toFixed(5), n.r, n.weight].join(',')).join('|'));
+  if (nogos.length) q.set('nogos', nogos.map(n => [n.lon.toFixed(5), n.lat.toFixed(5), n.r, n.weight].filter(x => x != null).join(',')).join('|'));   // without a weight it is a ban
   for (const [k, v] of Object.entries(params)) q.set('profile:' + k, v);
   return ENDPOINT + '?' + q;
 }
@@ -621,7 +643,7 @@ export async function makeLoops(options) {
   const heightFetch = options.fetch ? options.heightFetch : (...a) => globalThis.fetch(...a);
   const shapes = await chooseShapes(goal, origin, want + 2, seed, heightFetch, signal);
   if (signal?.aborted) throw abortError(signal);
-  const nogos = [];
+  const nogos = [], closed = bans(options.closed, origin, km);
   const found = [];
   let detour = 1.28;                 // road distance divided by the length of the outline, learned as we go
   let failure = null, silent = 0;
@@ -666,13 +688,14 @@ export async function makeLoops(options) {
       let track;
       try {
         const vias = spots.map(([e, n]) => offset(origin, e, n));
-        track = await getTrack({ points: [origin, ...vias, origin], profile, params, nogos: nogos.slice(-40) }, net);
+        track = await getTrack({ points: [origin, ...vias, origin], profile, params, nogos: [...closed.slice(-60), ...nogos.slice(-40)] }, net);
       } catch (err) {
         if (best && err instanceof RouteError) return best;       // keep the first version when a correction fails
         throw err;
       }
       const a = analyse(track, wind);
-      const cand = { track, a, off: Math.abs(a.km - km) / km };
+      learnClosed(options.blocked, track.pts, origin, closed);
+      const cand = { track, a, off: usesClosed(track.pts, closed) ? 9 : Math.abs(a.km - km) / km };    // 9: never good enough to show
       cand.cost = Math.max(0, cand.off - 0.03) * (cand.off > TOLERANCE ? 12 : 3) + a.overlapPct / 100
         + (a.unpavedKm * 8 + a.riskyKm * 4 + a.cobblesKm * 3 + a.mainRoadKm * 1.5) / a.km;
       if (!best || cand.cost < best.cost) best = cand;
@@ -720,7 +743,8 @@ export async function makeClimbLoops(options) {
     ...opt, signal, fetch: options.fetch ?? ((...a) => globalThis.fetch(...a)), say,
     spend: () => { if (sent >= max || (sent > 0 && Date.now() - began > opt.budgetMs)) return false; sent++; say(label); return true; },
   };
-  const list = climbs.filter(c => c.len >= 350 && c.len <= 2500 && c.up >= 25 && c.up / c.len >= .03).map(c => {
+  const closed = bans(options.closed, origin, km);
+  const list = climbs.filter(c => !usesClosed(c.pts, closed) && c.len >= 350 && c.len <= 2500 && c.up >= 25 && c.up / c.len >= .03).map(c => {
     const base = Math.max(8, km - (reps - 1) * 2 * c.len / 1000), straight = (metres(origin, c.pts[0]) + metres(c.pts.at(-1), origin) + c.len) / 1000;
     return { c, base, straight, miss: Math.max(0, straight * 1.25 - base) };
   }).filter(x => x.straight * 1.25 <= x.base * 1.35).sort((x, y) => (x.miss - y.miss) || y.c.up / y.c.len - x.c.up / x.c.len);
@@ -735,9 +759,10 @@ export async function makeClimbLoops(options) {
     for (const side of [1, -1]) {
       const via = offset(top, back[0] / 2 - back[1] / d * wide * side, back[1] / 2 + back[0] / d * wide * side);
       let track;
-      try { track = await getTrack({ points: [origin, c.pts[0], mid, top, via, origin], profile: PROFILE, params: profileParams('rolling'), nogos: nogos.slice(-20), keepSpurs: true }, net); }
+      try { track = await getTrack({ points: [origin, c.pts[0], mid, top, via, origin], profile: PROFILE, params: profileParams('rolling'), nogos: [...closed.slice(-60), ...nogos.slice(-20)], keepSpurs: true }, net); }
       catch (err) { if (signal?.aborted) throw abortError(signal); if (!(err instanceof RouteError)) throw err; failure = err; if (['start', 'offline', 'budget'].includes(err.kind)) break; continue; }
-      const on = climbsOn(track.pts, [c])[0]; if (!on) continue;
+      learnClosed(options.blocked, track.pts, origin, closed);
+      const on = climbsOn(track.pts, [c])[0]; if (!on || usesClosed(track.pts, closed)) continue;
       nogos.push(...badStretches(track, origin).filter(b => b.what === 'surface' && c.pts.every(p => metres(p, [b.lat, b.lon]) > 150) && !nogos.some(n => metres([n.lat, n.lon], [b.lat, b.lon]) < 80)));   // the next try goes around these
       const a = analyse(track, wind), off = Math.abs(a.km - base) / base, cost = off + a.overlapPct / 100 + (a.unpavedKm * 8 + a.riskyKm * 4 + a.cobblesKm * 3 + a.mainRoadKm * 1.5) / a.km;
       if (!best || cost < best.cost) best = { track, a, on, cost, off };
