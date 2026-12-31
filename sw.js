@@ -1,6 +1,6 @@
 // App shell only. Weather and routes are never cached here, so an old forecast can't pass as a new one.
-const V='ritje-6';
-const SHELL=['./','index.html','style.css','manifest.webmanifest','js/app.js','js/theme.js','js/training.js','js/fuel.js','js/weather.js','js/routes.js','js/kit.js','js/plan.js','js/places.js','js/history.js','vendor/leaflet.js','vendor/leaflet.css','fonts/overpass.woff2','icons/icon-180.png','icons/icon-192.png'];
+const V='ritje-7';
+const SHELL=['./','index.html','style.css','manifest.webmanifest','js/app.js','js/theme.js','js/training.js','js/fuel.js','js/weather.js','js/routes.js','js/kit.js','js/plan.js','js/places.js','js/history.js','js/works.js','vendor/leaflet.js','vendor/leaflet.css','fonts/overpass.woff2','icons/icon-180.png','icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('ritje-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

@@ -125,3 +125,9 @@ dialog::backdrop{background:#000a}
 #toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:350px){h1{font-size:29px}.facts b{font-size:22px}}
+.shut{display:inline-block;width:22px;height:22px;border-radius:50%;background:linear-gradient(#fff,#fff) center/12px 4px no-repeat #c8201d;box-shadow:0 0 0 2px #fff}
+.shutlist{list-style:none;margin:10px 0 0;padding:0}.shutlist li{display:flex;align-items:center;gap:12px;min-height:44px}.shutlist span{flex:1}.shutlist .shut{flex:none}
+.textbtn,.shutlist button{border:0;background:none;padding:0;min-height:44px;color:var(--link);font-weight:600}
+.map.marking{cursor:crosshair;box-shadow:inset 0 0 0 3px var(--link),0 0 0 3px var(--link)}
+.key.maplegend i.dot{width:10px;height:10px;border-radius:50%;background:#c8201d;vertical-align:0}.maplegend button+button{margin-left:0}
+.works p{overflow-wrap:anywhere}.works h3{margin:0 0 6px}.works>div+div{border-top:1px solid var(--line);margin-top:6px;padding-top:12px}

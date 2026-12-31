@@ -72,3 +72,11 @@ DRINKS and GELS hold the products, fuelPlan() turns the carbs from water() into 
 
 ## makeClimbLoops (js/routes.js)
 Loops over the rider's own climbs for the climb training. The repeats are not in the line, extraKm says how much they add.
+
+## Closed roads
+S.closed: [{lat, lon, name}], spots the rider marked. makeLoops and makeClimbLoops take them as `closed` and send them as a ban (a nogo without a weight).
+usesClosed(coords, spots) tells whether a line passes one. A spot within 60 m of the start is left out, or no ride could start.
+
+## js/works.js
+roadworks({start, km, from, to}) reads GIPOD, the Flemish register: 'shut' (closed for cars and bikes), 'bike' (only the bike path), 'works' (sewer or road works in progress, may be closed). null outside Flanders. The box asked for is on a 0.05 degree grid.
+worksOn(coords, list) -> where a route runs through them, with spots on the route. makeLoops and makeClimbLoops take blocked(coords) => spots and plan again around what they hit. Only 'shut' is avoided by itself, the others are shown with a "Go around it" button.

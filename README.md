@@ -7,6 +7,8 @@ Open it: https://ward196.github.io/fietsplanner/
 - Best moment to ride by weather and daylight
 - Training plan with minutes and watts for every ride
 - Three calm, paved loops from your start point that suit the training
+- Routes go around streets that are closed on the day of the ride, from GIPOD, the Flemish road works register
+- Mark a closed road yourself on the map, because the register is not complete
 - Clothes from your own wardrobe, and how much to drink and eat
 - GPX file for a Garmin or another bike computer
 - Dark and light mode
@@ -21,4 +23,4 @@ Personal files, such as `my-ride-data.json`, do not belong in this repository. `
 
 No build step. Serve the folder with any web server, for example `python -m http.server`, and run the tests with `npm test`. `SPEC.md` describes the modules. After a change, raise `V` in `sw.js` so phones fetch the new version.
 
-Weather by Open-Meteo, addresses by Geopunt and Photon, routes by BRouter, maps © OpenStreetMap contributors.
+Weather by Open-Meteo, addresses by Geopunt and Photon, closed streets by GIPOD (Digitaal Vlaanderen), routes by BRouter, maps © OpenStreetMap contributors.
