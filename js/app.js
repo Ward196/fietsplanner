@@ -190,7 +190,7 @@ function size(s, w) {
 }
 
 /* ---------- route ---------- */
-const routeKey = (s, w) => (kindOf(s) === 'climb' ? 'climb|' : '') + [origin().lat.toFixed(4), origin().lon.toFixed(4), s.km, s.hills, w.summary.windDir == null ? '-' : Math.round(w.summary.windDir / 45) % 8].join('|');
+const routeKey = (s, w) => (kindOf(s) === 'climb' ? 'climb|' : '') + ['water', origin().lat.toFixed(4), origin().lon.toFixed(4), s.km, s.hills, w.summary.windDir == null ? '-' : Math.round(w.summary.windDir / 45) % 8].join('|');
 const LINES = { light: ['#0b4a99', '#d0460a', '#5a6872', '#7d3c98', '#ffffff'], dark: ['#62b0ff', '#ff8b4d', '#98a4ad', '#b48ad0', '#101316'] };
 let [FIRST, SECOND, OTHER, PAST, EDGE] = LINES[document.documentElement.dataset.theme] || LINES.dark;
 const SIGN = '<svg viewBox="0 0 60 54" aria-hidden="true"><path d="M30 5L55.5 49H4.5Z" fill="#fff" stroke="#bd1620" stroke-width="7" stroke-linejoin="round"/><path d="M15 45.5H43.5V32Z" fill="#11212c"/></svg>';

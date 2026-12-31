@@ -12,7 +12,7 @@ const ENDPOINT = 'https://brouter.de/brouter';
 // so 3 makes it go out of its way for quiet roads.
 const PROFILE = 'fastbike';
 // It avoids climbs by default; for a rolling ride that is switched off.
-const profileParams = hills => ({ consider_traffic: 3, ...(hills === 'rolling' ? { consider_elevation: 0 } : {}) });
+const profileParams = hills => ({ consider_traffic: 3, consider_river: 1, ...(hills === 'rolling' ? { consider_elevation: 0 } : {}) });
 const TOLERANCE = 0.08;        // promised distance fit
 const AIM = 0.06;              // correct the loop when it is further off than this
 const DEFAULTS = { pauseMs: 1200, timeoutMs: 45000, retries: 2, retryMs: 4000, budgetMs: 180000 };
@@ -194,6 +194,7 @@ function classify(tags) {
     calm, surface, rough,
     bikePath: ownPath || separate,
     mainRoad: bigRoad && !separate,
+    water: calm && +tags.estimated_river_class >= 5,      // a quiet road or path beside a river, canal or lake
     steps: hw === 'steps',
     ferry: tags.route === 'ferry',
     // Tracks and paths without a surface tag are the ones likely to be a nasty surprise.
@@ -293,13 +294,13 @@ function climb(pts) {
 function analyse(track, wind) {
   const { pts, kinds } = track;
   const seen = new Map();
-  const sum = { calm: 0, bikePath: 0, mainRoad: 0, paved: 0, unpaved: 0, cobbles: 0, unknown: 0, risky: 0, rough: 0, steps: 0, ferry: 0 };
+  const sum = { water: 0, calm: 0, bikePath: 0, mainRoad: 0, paved: 0, unpaved: 0, cobbles: 0, unknown: 0, risky: 0, rough: 0, steps: 0, ferry: 0 };
   const lens = kinds.map((_, i) => metres(pts[i], pts[i + 1]));
   const total = lens.reduce((a, b) => a + b, 0) || 1;
   let overlap = 0, run = 0, headOut = 0, headHome = 0;
   kinds.forEach((k, i) => {
     const d = lens[i];
-    for (const f of ['calm', 'bikePath', 'mainRoad', 'risky', 'rough', 'steps', 'ferry']) if (k[f]) sum[f] += d;
+    for (const f of ['water', 'calm', 'bikePath', 'mainRoad', 'risky', 'rough', 'steps', 'ferry']) if (k[f]) sum[f] += d;
     sum[k.surface] += d;
     const a = key(pts[i]), b = key(pts[i + 1]), edge = a < b ? a + '|' + b : b + '|' + a;
     if (seen.has(edge)) overlap += d; else seen.set(edge, 1);
@@ -314,7 +315,7 @@ function analyse(track, wind) {
     km: total / 1000, ascent: climb(pts),
     calmPct: pct(sum.calm), bikePathPct: pct(sum.bikePath), pavedPct: pct(sum.paved), unknownPct: pct(sum.unknown),
     unpavedKm: sum.unpaved / 1000, cobblesKm: sum.cobbles / 1000, unknownKm: sum.unknown / 1000, riskyKm: sum.risky / 1000,
-    roughKm: sum.rough / 1000, mainRoadKm: sum.mainRoad / 1000, stepsKm: sum.steps / 1000, ferryKm: sum.ferry / 1000,
+    roughKm: sum.rough / 1000, mainRoadKm: sum.mainRoad / 1000, waterKm: sum.water / 1000, stepsKm: sum.steps / 1000, ferryKm: sum.ferry / 1000,
     overlapPct: pct(overlap),
     headOut: headOut / (total / 2), headHome: headHome / (total / 2),
   };
@@ -507,6 +508,7 @@ function scoreRoute(a, { km, hills, windSpeed }) {
   const parts = [
     [28, a.calmPct / 100],
     [14, clamp(a.bikePathPct / 60, 0, 1)],
+    [12, clamp((a.waterKm ?? 0) / a.km / 0.25, 0, 1)],
     [24, goodSurface],
     [10, clamp(1 - off / 0.16, 0, 1)],
     [10, hill],
@@ -548,12 +550,13 @@ function warningsFor(a, { km }) {
 
 function whyText(r, all, hills) {
   const best = (f, dir = 1) => all.length > 1 && all.every(o => o === r || (o[f] - r[f]) * dir < 0);
-  const lead = best('calmPct') ? 'The calmest option'
+  const water = r.waterKm >= 1 ? ` ${kmText(r.waterKm)} runs along the water.` : '';
+  const lead = r.waterKm >= 3 && best('waterKm') ? 'The most along the water' : best('calmPct') ? 'The calmest option'
     : best('bikePathPct') ? 'The most bike path'
       : hills !== 'rolling' && best('ascent', -1) ? 'The flattest option'
         : hills === 'rolling' && best('ascent') ? 'The hilliest option'
           : best('mainRoadKm', -1) ? 'The least main road' : 'A good all-round loop';
-  return `${lead}: ${r.calmPct}% on quiet roads or bike paths, ${r.bikePathPct}% on bike paths, ${r.ascent} m of climbing.`;
+  return `${lead}: ${r.calmPct}% on quiet roads or bike paths, ${r.bikePathPct}% on bike paths, ${r.ascent} m of climbing.${water}`;
 }
 
 function profileOf(pts, max = 120) {
@@ -616,7 +619,7 @@ export async function makeLoops(options) {
   const km = clamp(Number(options.km), 10, 160);
   const want = clamp(Math.round(count) || 3, 1, 5);
   const opt = { ...DEFAULTS, ...Object.fromEntries(Object.entries(options).filter(([k, v]) => k in DEFAULTS && v != null)) };
-  const maxRequests = options.maxRequests ?? want * 3 + 3;
+  const maxRequests = options.maxRequests ?? want * 3 + 5;
   const origin = [lat, lon];
   const wind = { dir: Number.isFinite(windDir) ? windDir : NaN };
   const goal = { km, hills, windDir, windSpeed };
@@ -641,7 +644,7 @@ export async function makeLoops(options) {
 
   say('Checking where the hills are');
   const heightFetch = options.fetch ? options.heightFetch : (...a) => globalThis.fetch(...a);
-  const shapes = await chooseShapes(goal, origin, want + 2, seed, heightFetch, signal);
+  const shapes = await chooseShapes(goal, origin, want + 3, seed, heightFetch, signal);
   if (signal?.aborted) throw abortError(signal);
   const nogos = [], closed = bans(options.closed, origin, km);
   const found = [];
@@ -649,7 +652,8 @@ export async function makeLoops(options) {
   let failure = null, silent = 0;
 
   const good = () => found.filter(c => c.off <= TOLERANCE && c.a.overlapPct < 25);
-  for (let i = 0; i < shapes.length && good().length < want; i++) {
+  const nice = () => good().filter(c => c.a.mainRoadKm <= c.a.km * 0.05);      // hardly any main road
+  for (let i = 0; i < shapes.length && nice().length < want; i++) {
     try {
       say(`Drawing loop ${Math.min(good().length + 1, want)} of ${want}`);
       const best = await searchShape(shapes[i], `Improving loop ${Math.min(good().length + 1, want)} of ${want}`);
@@ -667,7 +671,7 @@ export async function makeLoops(options) {
     }
   }
 
-  let chosen = good();
+  let chosen = nice().length > 1 ? nice() : good();
   if (!chosen.length) chosen = found.sort((x, y) => x.off - y.off).slice(0, 1).filter(c => c.off < 0.35);
   if (!chosen.length) throw failure ?? new Error('No good loop found here. Try another distance or start point.');
   const routes = present(chosen);
@@ -697,7 +701,8 @@ export async function makeLoops(options) {
       learnClosed(options.blocked, track.pts, origin, closed);
       const cand = { track, a, off: usesClosed(track.pts, closed) ? 9 : Math.abs(a.km - km) / km };    // 9: never good enough to show
       cand.cost = Math.max(0, cand.off - 0.03) * (cand.off > TOLERANCE ? 12 : 3) + a.overlapPct / 100
-        + (a.unpavedKm * 8 + a.riskyKm * 4 + a.cobblesKm * 3 + a.mainRoadKm * 1.5) / a.km;
+        + (a.unpavedKm * 8 + a.riskyKm * 4 + a.cobblesKm * 3 + a.mainRoadKm * 4) / a.km;
+      cand.cost -= Math.min(0.25, a.waterKm / a.km) * 0.4;       // rather the version along the water
       if (!best || cand.cost < best.cost) best = cand;
       if (!round) detour = clamp(detour * 0.4 + a.km / around(spots) * 0.6, 1, 1.7);
 
@@ -784,7 +789,7 @@ function finish({ track, a }, goal) {
     id: 'loop-' + hash(coords.filter((_, i) => i % 7 === 0).map(key).join(';')),
     name: '', km: round1(a.km), ascent: a.ascent,
     calmPct: a.calmPct, bikePathPct: a.bikePathPct, pavedPct: a.pavedPct,
-    unpavedKm: round1(a.unpavedKm), mainRoadKm: round1(a.mainRoadKm),
+    unpavedKm: round1(a.unpavedKm), mainRoadKm: round1(a.mainRoadKm), waterKm: round1(a.waterKm),
     cobblesKm: round1(a.cobblesKm), unknownKm: round1(a.unknownKm), overlapPct: a.overlapPct,
     windNote: windText(a, goal), score: scoreRoute(a, goal), warnings: warningsFor(a, goal), why: '',
     coords, profile: profileOf(track.pts),
